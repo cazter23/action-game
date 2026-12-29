@@ -1,0 +1,140 @@
+:root {
+  font-family: "Arial", sans-serif;
+  --ink: #211f1e;
+  --paper: #fff2d6;
+  --accent: #e94318;
+  background: var(--paper);
+  color: var(--ink);
+  user-select: none;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: radial-gradient(#432d19 0.65px, transparent 1px);
+  background-size: 4px 4px;
+  mix-blend-mode: multiply;
+}
+canvas {
+  width: 100vw;
+  height: 100dvh;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+canvas:active {
+  cursor: grabbing;
+}
+header,
+aside,
+footer,
+p {
+  position: fixed;
+  margin: 0;
+  z-index: 1;
+}
+header {
+  display: flex;
+  left: 4vw;
+  top: 5vh;
+  color: var(--paper);
+  background: var(--ink);
+  transform: skew(-12deg) rotate(-3deg);
+  box-shadow: -4px 4px 0 var(--paper);
+  font-size: clamp(16px, 2vw, 32px);
+  letter-spacing: -0.05em;
+}
+header span,
+header strong {
+  font-weight: 1000;
+  padding: 0.22em 0.56em;
+}
+header span {
+  background: var(--accent);
+}
+aside {
+  top: 4vh;
+  right: 3vw;
+  text-align: right;
+  pointer-events: none;
+}
+output,
+pre,
+p {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.6em 0.9em;
+  font: 13px / 1.5 monospace;
+}
+pre {
+  text-align: left;
+  border-left: 4px solid var(--accent);
+}
+footer {
+  bottom: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--paper);
+  background: var(--ink);
+  padding: 8px 12px;
+  gap: 8px;
+  font: bold 12px / 1.2 monospace;
+}
+kbd {
+  border: 1px solid #fff2d682;
+  padding: 3px 6px;
+  border-radius: 3px;
+}
+kbd:nth-child(2),
+button {
+  margin-left: 10px;
+}
+button {
+  background: var(--paper);
+  color: var(--ink);
+  border: 0;
+  font: inherit;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+button:hover,
+button:focus-visible {
+  background: var(--accent);
+  color: white;
+}
+p {
+  inset: 40% 10% auto;
+  text-align: center;
+}
+@media (max-width: 480px) {
+  footer {
+    font-size: 10px;
+    gap: 5px;
+  }
+  aside {
+    top: 13vh;
+  }
+}
+
+@media (max-width: 420px) {
+  footer {
+    padding: 6px;
+    gap: 4px;
+  }
+  kbd {
+    padding: 3px;
+  }
+  kbd:nth-child(2),
+  button {
+    margin-left: 2px;
+  }
+}

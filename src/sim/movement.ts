@@ -1,0 +1,67 @@
+import { gameConfig } from "./gameConfig";
+import type { ActionInput } from "./input";
+import { PROP_TYPES, type RoomDef } from "./stages";
+
+export const radius = 0.36;
+export function spawnMotion(room: RoomDef) {
+  const [x, z] = room.spawn;
+  return { x, z, vx: 0, vz: 0, yaw: 0, distance: 0, locked: false };
+}
+export type Motion = ReturnType<typeof spawnMotion>;
+export function angleDelta(from: number, to: number) {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+// On a level floor the upright capsule reduces to a disc. Subdivide by radius
+// so even a thin solid can't be skipped between two overlap checks.
+export function slide(body: Motion, room: RoomDef, dx: number, dz: number) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (radius * 0.5)));
+  const limitX = room.width / 2 - radius,
+    limitZ = room.depth / 2 - radius;
+  for (let i = 0; i < steps; i++) {
+    body.x = clamp(body.x + dx / steps, -limitX, limitX);
+    body.z = clamp(body.z + dz / steps, -limitZ, limitZ);
+    for (const {
+      kind,
+      center: [x, y, z],
+      size: [w, h, d],
+    } of room.props) {
+      if (!PROP_TYPES[kind].solid || y - h / 2 >= 1.85 || y + h / 2 <= 0) continue;
+      const nx = body.x - clamp(body.x, x - w / 2, x + w / 2);
+      const nz = body.z - clamp(body.z, z - d / 2, z + d / 2);
+      const separation = Math.hypot(nx, nz);
+      if (separation >= radius || separation === 0) continue;
+      const push = radius / separation - 1;
+      body.x += nx * push;
+      body.z += nz * push;
+    }
+  }
+}
+
+export function move(body: Motion, input: ActionInput, room: RoomDef, dt: number) {
+  const { speed, acceleration, braking, turnRate } = gameConfig.movement;
+  if (input.pressed.includes("focus")) body.locked = !body.locked;
+  const magnitude = Math.hypot(input.x, input.z);
+  const scale = speed / Math.max(1, magnitude);
+  const diffX = input.x * scale - body.vx,
+    diffZ = input.z * scale - body.vz;
+  const change = Math.hypot(diffX, diffZ);
+  const amount =
+    change > 0 ? Math.min(1, ((magnitude > 0 ? acceleration : braking) * dt) / change) : 0;
+  const x = body.x,
+    z = body.z;
+  slide(body, room, (body.vx + diffX * amount) * dt, (body.vz + diffZ * amount) * dt);
+  // Base velocity and stride on actual displacement, including contact.
+  body.vx = (body.x - x) / dt;
+  body.vz = (body.z - z) / dt;
+  body.distance += Math.hypot(body.x - x, body.z - z);
+
+  const toX = body.x - room.focus[0],
+    toZ = body.z - room.focus[1];
+  if (Math.hypot(toX, toZ) < 0.9) body.locked = false;
+  if (!body.locked && magnitude < 0.001) return;
+  const facing = body.locked ? Math.atan2(toX, toZ) : Math.atan2(-input.x, -input.z);
+  body.yaw += clamp(angleDelta(body.yaw, facing), -turnRate * dt, turnRate * dt);
+}

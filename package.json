@@ -1,0 +1,32 @@
+{
+  "name": "overprint",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "node scripts/guard.mjs typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "build": "node scripts/guard.mjs build",
+    "test": "node scripts/guard.mjs test",
+    "test:full": "node scripts/guard.mjs test:full",
+    "check:fast": "node scripts/guard.mjs check:fast",
+    "check:full": "node scripts/guard.mjs check:full"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

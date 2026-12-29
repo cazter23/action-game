@@ -1,0 +1,130 @@
+import "./ui/style.css";
+import { subscribeAudio } from "./audio";
+import { EventBus, type GameEvents } from "./events";
+import { connectInput } from "./input";
+import { trackRuns } from "./meta/profile";
+import { createView } from "./render";
+import { createGame, HZ } from "./sim/game";
+import { gameConfig, restoreRuntimeConfig, snapshotRuntimeConfig } from "./sim/gameConfig";
+import { createHud } from "./ui/hud";
+
+declare global {
+  interface Window {
+    __game?: Awaited<ReturnType<typeof boot>>;
+  }
+}
+
+async function boot() {
+  const flags = new URLSearchParams(location.search);
+  const muted = flags.has("mute");
+  const controller = new AbortController();
+  const { signal } = controller;
+  const bus = new EventBus<GameEvents>();
+  const game = createGame({}, (event) => bus.emit("sim", event));
+  const room = game.stage.rooms.find((r) => r.id === (flags.get("room") ?? "dojo"));
+  if (!room) throw new Error("Unknown room. Try ?room=dojo");
+  const canvas = document.querySelector("canvas");
+  if (!canvas) throw new Error("Missing canvas");
+  const view = await createView(canvas, room, game, signal);
+  const input = connectInput(canvas, signal);
+  const stopMeta = trackRuns(bus, { version: 1, unlocks: [] });
+  const stopAudio = subscribeAudio(bus, muted, () => {
+    /* Phase 1 impact sounds */
+  });
+  function reset() {
+    sync();
+    game.reset();
+    input.clear();
+    view.reset();
+    render(previous);
+  }
+  const hud = createHud(flags, game, reset, signal);
+  const frameSystems = [() => view.draw(paused ? 1 : debt), hud];
+  let paused = false,
+    previous = performance.now(),
+    debt = 0,
+    request = 0;
+  function tick() {
+    const { input: actions, lookX, lookY } = input.sample();
+    game.step([view.worldInput(actions, lookX, lookY)]);
+  }
+  function render(now: number) {
+    for (const system of frameSystems) system(now, paused);
+  }
+  function frame(now: number) {
+    if (!paused && !document.hidden) {
+      debt += Math.min(0.1, Math.max(0, now - previous) / 1000) * HZ;
+      while (debt >= 1) {
+        tick();
+        debt--;
+      }
+    }
+    previous = now;
+    render(now);
+    request = requestAnimationFrame(frame);
+  }
+  function sync() {
+    previous = performance.now();
+    debt = 0;
+  }
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      sync();
+      input.clear();
+    },
+    { signal },
+  );
+  function dispose() {
+    cancelAnimationFrame(request);
+    controller.abort();
+    stopMeta();
+    stopAudio();
+    view.dispose();
+    delete window.__game;
+  }
+  import.meta.hot?.dispose(dispose);
+  request = requestAnimationFrame(frame);
+  return {
+    muted,
+    room: room.id,
+    config: gameConfig,
+    snapshotRuntimeConfig,
+    restoreRuntimeConfig,
+    snapshot: game.snapshot,
+    get tick() {
+      return game.state.tick;
+    },
+    get paused() {
+      return paused;
+    },
+    pause() {
+      paused = true;
+    },
+    resume() {
+      sync();
+      paused = false;
+    },
+    step(count = 1) {
+      if (!Number.isSafeInteger(count) || count < 0 || count > 36000)
+        throw new RangeError("Step 0–36000 ticks");
+      paused = true;
+      for (let i = 0; i < count; i++) tick();
+      render(performance.now());
+    },
+    reset,
+    dispose,
+  };
+}
+boot()
+  .then((api) => {
+    window.__game = api;
+  })
+  .catch((error) => {
+    console.error(error);
+    const message = document.querySelector("p");
+    if (message) {
+      message.hidden = false;
+      message.textContent = `Could not open Dojo. ${error.message}`;
+    }
+  });

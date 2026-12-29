@@ -218,7 +218,7 @@ Build the **~15-line TypeScript seams** on Day 1 — **not** the features themse
 
 ## 10. Phased Checklist (Anti-Balloon Plan)
 
-- [ ] **Phase 0 — Skeleton & Guardrails:** Strict TS + Vite + Vitest + Biome + GitHub Actions `checks.yml` + pure `src/sim/` import-purity test + URL debug hooks (`?room=`, `?debug`, `?fps`, `?mute`) + `AGENTS.md` (≤100 lines) with `CLAUDE.md`/`GEMINI.md` `@AGENTS.md` shims.
+- [x] **Phase 0 — Skeleton & Guardrails:** Strict TS + Vite + Vitest + Biome + GitHub Actions `checks.yml` + pure `src/sim/` import-purity test + URL debug hooks (`?room=`, `?debug`, `?fps`, `?mute`) + `AGENTS.md` (≤100 lines) with `CLAUDE.md`/`GEMINI.md` `@AGENTS.md` shims.
 - [ ] **Phase 1 — The Dojo & Starter Trio (Feel Gate):** Bare Fists + Katana + Dual Pistols, 1 Dummy + 1 Grunt, Option A 3-button controls, smart gun auto-targeting, stylized blockout rigs, dual-mode soft/hard camera, hitstop, parry, launch/juggle, Flash-Swap. **Hard gate:** *Do not start Phase 2 until this single room feels 10/10 to play for 10 minutes straight.*
 - [ ] **Phase 2 — The Crowd, Flow & Pinball:** All 6 enemy archetypes, Arkham Attack-Token Director, kinematic Crowd Pinball (enemy-bowling, wall-bounce, ring-out), 4-Tier Ink/Flow Escalation (`COLD → OVERPRINT`), Overdrive Finishers, adaptive music layering, toon/ink-outline shader pass.
 - [ ] **Phase 3 — The 3×3 Armory & Blender Hero Pass:** Remaining 6 weapons as data modules, loadout screen, swap in Blender `.glb` protagonist, weapons, and enemy gear.
@@ -230,5 +230,5 @@ Build the **~15-line TypeScript seams** on Day 1 — **not** the features themse
 ## 11. Open Decisions to Lock In Next
 
 - [ ] **Final Title & Protagonist Name:** Keep ***OVERPRINT*** or brainstorm alternatives? Name and backstory hook for the protagonist.
-- [ ] **Lead Control Scheme:** Keyboard + Mouse first (with full Gamepad support) vs. Gamepad first (with full KBM support)?
+- [x] **Lead Control Scheme:** Keyboard + mouse first, with gamepad support from Day 1.
 - [ ] **Mid-Stage Quick-Swap:** Confirm later during Phase 3 playtesting whether 3-slot pre-stage loadout stays strict or gains a quick-swap bench/cycle.
