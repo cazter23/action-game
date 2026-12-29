@@ -40,9 +40,14 @@ export function slide(body: Motion, room: RoomDef, dx: number, dz: number) {
   }
 }
 
-export function move(body: Motion, input: ActionInput, room: RoomDef, dt: number) {
+export function move(
+  body: Motion,
+  input: ActionInput,
+  room: RoomDef,
+  dt: number,
+  target: { x: number; z: number },
+) {
   const { speed, acceleration, braking, turnRate } = gameConfig.movement;
-  if (input.pressed.includes("focus")) body.locked = !body.locked;
   const magnitude = Math.hypot(input.x, input.z);
   const scale = speed / Math.max(1, magnitude);
   const diffX = input.x * scale - body.vx,
@@ -58,8 +63,8 @@ export function move(body: Motion, input: ActionInput, room: RoomDef, dt: number
   body.vz = (body.z - z) / dt;
   body.distance += Math.hypot(body.x - x, body.z - z);
 
-  const toX = body.x - room.focus[0],
-    toZ = body.z - room.focus[1];
+  const toX = body.x - target.x,
+    toZ = body.z - target.z;
   if (Math.hypot(toX, toZ) < 0.9) body.locked = false;
   if (!body.locked && magnitude < 0.001) return;
   const facing = body.locked ? Math.atan2(toX, toZ) : Math.atan2(-input.x, -input.z);

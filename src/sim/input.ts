@@ -17,10 +17,15 @@ export function bufferInput(
   input: ActionInput,
   tick: number,
   duration: number,
+  frozen = false,
 ) {
   buffer.current = { x: input.x, z: input.z, held: [...input.held], pressed: [...input.pressed] };
   for (const action of actions) {
-    if ((buffer.expires[action] ?? Infinity) <= tick) delete buffer.expires[action];
+    const expiry = buffer.expires[action];
+    if (expiry === undefined) continue;
+    // Capture taps during hitstop without spending their playable ticks.
+    if (frozen) buffer.expires[action] = expiry + 1;
+    else if (expiry <= tick) delete buffer.expires[action];
   }
   for (const action of input.pressed) buffer.expires[action] = tick + duration;
 }

@@ -1,5 +1,7 @@
+import { bareFists } from "./bareFists";
+
 export const WEAPONS = {
-  bareFists: { slot: "fists", name: "Bare Fists" },
+  bareFists,
   katana: { slot: "blade", name: "Katana" },
   dualPistols: { slot: "gun", name: "Dual Pistols" },
 } as const;
@@ -19,6 +21,10 @@ export const starter: Loadout = {
   active: { fists: 0, blade: 0, gun: 0 },
 };
 
+export function getActiveWeapon<S extends Slot>(
+  player: { loadout: Loadout },
+  slot: S,
+): (typeof WEAPONS)[InSlot<S>];
 export function getActiveWeapon({ loadout }: { loadout: Loadout }, slot: Slot) {
   const id = loadout[slot][loadout.active[slot]];
   if (!id || WEAPONS[id].slot !== slot) throw new Error(`Invalid ${slot} selection`);

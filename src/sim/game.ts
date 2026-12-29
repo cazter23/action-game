@@ -1,12 +1,14 @@
+import { type CombatEvent, spawnCombat, spawnDummy, stepCombat } from "./combat";
 import { gameConfig } from "./gameConfig";
 import { type ActionInput, type BufferedInput, bufferInput, neutral } from "./input";
-import { type Motion, move, spawnMotion } from "./movement";
+import { type Motion, spawnMotion } from "./movement";
 import { dojo, type RoomDef, type StageDef } from "./stages";
 import { type AbilityId, type Loadout, resolvePlayerBuild, type Stats, starter } from "./weapons";
 
 export const HZ = 60;
 export type RunSummary = { stageId: string; ticks: number };
 export type SimEvent =
+  | CombatEvent
   | {
       type: "actionPressed";
       playerId: number;
@@ -35,12 +37,19 @@ export function createRng(seed: number) {
   };
 }
 
-type PlayerState = ReturnType<typeof resolvePlayerBuild> & {
+export type PlayerState = ReturnType<typeof resolvePlayerBuild> & {
   id: number;
   input: BufferedInput;
   motion: Motion;
+  combat: ReturnType<typeof spawnCombat>;
 };
-type State = { tick: number; players: PlayerState[]; rng: ReturnType<typeof createRng> };
+export type State = {
+  dummy: ReturnType<typeof spawnDummy>;
+  hitstop: number;
+  tick: number;
+  players: PlayerState[];
+  rng: ReturnType<typeof createRng>;
+};
 type System = (
   state: State,
   inputs: readonly ActionInput[],
@@ -52,18 +61,18 @@ const stepSystems: System[] = [
   (state, inputs, emit) => {
     for (const player of state.players) {
       const input = inputs[player.id] ?? neutral;
-      bufferInput(player.input, input, state.tick, gameConfig.bufferTicks);
+      bufferInput(player.input, input, state.tick, gameConfig.bufferTicks, state.hitstop > 0);
       for (const action of input.pressed)
         emit({ type: "actionPressed", playerId: player.id, action, tick: state.tick });
     }
   },
-  (state, _inputs, _emit, room) => {
-    for (const player of state.players) move(player.motion, player.input.current, room, 1 / HZ);
-  },
+  (state, _inputs, emit, room) => stepCombat(state, room, emit, 1 / HZ),
 ];
 
 // A new field must declare both its initial value and its snapshot representation.
 const saveSteps = {
+  dummy: (s) => structuredClone(s.dummy),
+  hitstop: (s) => s.hitstop,
   tick: (s) => s.tick,
   players: (s) => structuredClone(s.players),
   rng: (s) => s.rng.snapshot(),
@@ -79,9 +88,12 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
   } = structuredClone(options);
   const resetSteps = {
     tick: () => 0,
+    dummy: () => spawnDummy(stage.rooms[0]),
+    hitstop: () => 0,
     players: () => [
       {
         id: 0,
+        combat: spawnCombat(),
         motion: spawnMotion(stage.rooms[0]),
         ...resolvePlayerBuild(gameConfig.baseStats, loadout, skills, modifiers),
         input: { current: structuredClone(neutral), expires: {} },
@@ -90,7 +102,13 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
     rng: () => createRng(seed),
   } satisfies { [K in keyof State]: () => State[K] };
   function initialize(): State {
-    return { tick: resetSteps.tick(), players: resetSteps.players(), rng: resetSteps.rng() };
+    return {
+      dummy: resetSteps.dummy(),
+      hitstop: resetSteps.hitstop(),
+      tick: resetSteps.tick(),
+      players: resetSteps.players(),
+      rng: resetSteps.rng(),
+    };
   }
   let state = initialize();
   return {
@@ -104,6 +122,8 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
     },
     snapshot() {
       return {
+        dummy: saveSteps.dummy(state),
+        hitstop: saveSteps.hitstop(state),
         tick: saveSteps.tick(state),
         players: saveSteps.players(state),
         rng: saveSteps.rng(state),

@@ -8,10 +8,17 @@
     <link rel="icon" href="data:,"/>
   </head>
   <body>
-    <canvas aria-label="Rooftop Dojo. WASD to move, drag or use arrow keys to look. Scroll to zoom, E to focus, T to reset."></canvas>
+    <canvas aria-label="Rooftop Dojo. WASD to move, click for mouse look or use arrow keys. Esc to pause. Scroll to zoom, E to focus, T to reset."></canvas>
     <header><span>01</span><strong>ROOFTOP DOJO</strong></header>
+    <section id="drill"><strong>BARE FISTS</strong> <span>Tap to chain · Hold to break</span><small>LMB / X</small></section>
     <aside><output id="fps" hidden></output><pre hidden></pre></aside>
-    <footer><kbd>WASD</kbd> Move <kbd id="look">Drag / L</kbd> Look <kbd>E</kbd> <span id="focus">Lock center</span> <button type="button" title="Reset Dojo (T)">Reset</button></footer>
+    <footer><kbd>WASD</kbd> Move <kbd id="capture">Click</kbd> <span id="mode">Mouse look</span> <kbd>Esc</kbd> Pause <kbd>E</kbd> <span id="focus">Lock dummy</span> <button type="button" title="Reset Dojo (T)">Reset</button></footer>
+    <dialog aria-labelledby="pause-title">
+      <div class="stripe">01 &nbsp; / &nbsp; ROOFTOP DOJO</div>
+      <h1 id="pause-title">PAUSED</h1>
+      <button type="button" id="resume">Resume <span>↗</span></button>
+      <button type="button" id="restart">Restart Dojo <span>↻</span></button>
+    </dialog>
     <p role="alert" hidden></p>
     <script type="module" src="/src/main.ts"></script>
   </body>

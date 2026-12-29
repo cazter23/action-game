@@ -25,12 +25,14 @@ async function boot() {
   if (!room) throw new Error("Unknown room. Try ?room=dojo");
   const canvas = document.querySelector("canvas");
   if (!canvas) throw new Error("Missing canvas");
-  const view = await createView(canvas, room, game, signal);
-  const input = connectInput(canvas, signal);
-  const stopMeta = trackRuns(bus, { version: 1, unlocks: [] });
-  const stopAudio = subscribeAudio(bus, muted, () => {
-    /* Phase 1 impact sounds */
+  const view = await createView(canvas, room, game, signal, bus);
+  const input = connectInput(canvas, signal, () => {
+    paused = true;
+    input.suspend();
+    hud.pause();
   });
+  const stopMeta = trackRuns(bus, { version: 1, unlocks: [] });
+  const stopAudio = subscribeAudio(bus, muted, signal);
   function reset() {
     sync();
     game.reset();
@@ -38,8 +40,12 @@ async function boot() {
     view.reset();
     render(previous);
   }
-  const hud = createHud(flags, game, reset, signal);
-  const frameSystems = [() => view.draw(paused ? 1 : debt), hud];
+  const hud = createHud(flags, game, reset, signal, () => {
+    input.resume();
+    sync();
+    paused = false;
+  });
+  const frameSystems = [() => view.draw(paused ? 1 : debt), hud.draw];
   let paused = false,
     previous = performance.now(),
     debt = 0,
