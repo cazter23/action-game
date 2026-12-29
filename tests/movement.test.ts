@@ -5,12 +5,12 @@ import { neutral } from "../src/sim/input";
 import { angleDelta, radius, slide, spawnMotion } from "../src/sim/movement";
 import { dojo } from "../src/sim/stages";
 
-function run() {
+function run(focus = false) {
   const game = createGame();
   const body = game.state.players[0]?.motion;
   if (!body) throw new Error("Missing character");
   function walk(x: number, z: number, count: number) {
-    for (let i = 0; i < count; i++) game.step([{ ...neutral, x, z }]);
+    for (let i = 0; i < count; i++) game.step([{ ...neutral, x, z, held: focus ? ["focus"] : [] }]);
   }
   return { game, body, walk };
 }
@@ -56,15 +56,17 @@ test("a long displacement cannot skip a thin prop", () => {
   expect(body.z).toBeCloseTo(radius + 0.02);
 });
 
-test("focus supports strafing, releases near its anchor and resets all motion", () => {
-  const { game, body, walk } = run();
+test("focus supports strafing, holds at close range, releases beyond 10 m and resets all motion", () => {
+  const { game, body, walk } = run(true);
   const before = game.snapshot();
-  game.step([{ ...neutral, pressed: ["focus"] }]);
+  game.step([{ ...neutral, held: ["focus"], pressed: ["focus"] }]);
   walk(1, 0, 8);
   expect(body.locked).toBe(true);
   expect(body.yaw).toBeCloseTo(Math.atan2(body.x, body.z));
   const length = Math.hypot(body.x, body.z);
   walk(-body.x / length, -body.z / length, 30);
+  expect(body.locked).toBe(true);
+  walk(0, 1, 110);
   expect(body.locked).toBe(false);
   game.reset();
   expect(game.snapshot()).toEqual(before);

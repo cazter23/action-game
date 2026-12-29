@@ -81,7 +81,9 @@ export function createDummy(scene: Scene) {
     bag.add(ring);
   }
   scene.add(root);
-  return (target: State["dummy"], x: number, z: number) => {
+  return (target: State["dummy"], x: number, z: number, visible: boolean) => {
+    root.visible = visible;
+    if (!visible) return;
     root.position.set(x, 0, z);
     root.rotation.y = target.yaw;
     const duration = target.recoilDuration;

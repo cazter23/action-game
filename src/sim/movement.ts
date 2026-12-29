@@ -65,7 +65,6 @@ export function move(
 
   const toX = body.x - target.x,
     toZ = body.z - target.z;
-  if (Math.hypot(toX, toZ) < 0.9) body.locked = false;
   if (!body.locked && magnitude < 0.001) return;
   const facing = body.locked ? Math.atan2(toX, toZ) : Math.atan2(-input.x, -input.z);
   body.yaw += clamp(angleDelta(body.yaw, facing), -turnRate * dt, turnRate * dt);

@@ -9,13 +9,16 @@ import {
   WebGLRenderer,
 } from "three";
 import type { EventBus, GameEvents } from "../events";
+import { activeTarget } from "../sim/enemies/grunt";
 import { type Game, HZ } from "../sim/game";
 import type { ActionInput } from "../sim/input";
 import { angleDelta, spawnMotion } from "../sim/movement";
 import type { RoomDef } from "../sim/stages";
+import { selectTarget, targetFor } from "../sim/targeting";
 import { defaultLook, disposeScene } from "./assets";
 import { createCameraController } from "./camera";
 import { createCharacter } from "./character";
+import { createGrunt } from "./grunt";
 import { createDummy, createImpact } from "./training";
 
 const plugins = new Map([["dojo", () => import("./dojo")]]);
@@ -44,15 +47,28 @@ export async function createView(
   });
   camera.layers.enable(1);
   const hero = createCharacter(scene);
-  const dummy = createDummy(scene);
+  const dummy = createDummy(scene),
+    extraDummy = createDummy(scene);
+  const previousExtra = spawnMotion(room);
+  if (game.state.extra) Object.assign(previousExtra, game.state.extra);
+  let cycle = false,
+    lastWheel = -Infinity;
+  const grunt = createGrunt(scene, bus);
   const impact = createImpact(scene, bus);
-  const prevDummy = spawnMotion(room);
-  Object.assign(prevDummy, game.state.dummy);
+  const previousTarget = spawnMotion(room);
+  Object.assign(previousTarget, activeTarget(game.state));
   const marker = new Mesh(
     new RingGeometry(0.49, 0.56, 32),
     new MeshBasicMaterial({ color: "#22ecff" }),
   );
   marker.rotation.x = -Math.PI / 2;
+  const preview = new Mesh(
+    new RingGeometry(0.42, 0.46, 28),
+    new MeshBasicMaterial({ color: "#fff4c8", transparent: true, opacity: 0.82 }),
+  );
+  preview.rotation.x = -Math.PI / 2;
+  preview.layers.set(1);
+  scene.add(preview);
 
   const focusIcon = new Mesh(new RingGeometry(0.086, 0.15, 4), marker.material);
 
@@ -81,7 +97,10 @@ export async function createView(
     "wheel",
     (e) => {
       e.preventDefault();
-      controller.zoom(e.deltaY * 0.01);
+      if (game.state.extra && player().motion.locked) {
+        if (e.deltaY && e.timeStamp - lastWheel > 120) cycle = true;
+        lastWheel = e.timeStamp;
+      } else controller.zoom(e.deltaY * 0.01);
       dirty = true;
     },
     { passive: false, signal },
@@ -89,16 +108,24 @@ export async function createView(
   return {
     worldInput(input: ActionInput, dx: number, dy: number) {
       Object.assign(previous, player().motion);
-      Object.assign(prevDummy, game.state.dummy);
-      const yaw = controller.steer(previous, dx, dy, prevDummy);
+      Object.assign(previousTarget, activeTarget(game.state));
+      if (game.state.extra) Object.assign(previousExtra, game.state.extra);
+      if (cycle) {
+        input = { ...input, pressed: [...input.pressed, "cycle"] };
+        cycle = false;
+      }
+      const yaw = controller.steer(previous, dx, dy, targetFor(game.state, player().focus));
       const c = Math.cos(yaw),
         s = Math.sin(yaw);
       return { ...input, x: input.x * c + input.z * s, z: input.z * c - input.x * s };
     },
     reset() {
       controller.reset();
+      lastWheel = -Infinity;
+      cycle = false;
+      if (game.state.extra) Object.assign(previousExtra, game.state.extra);
       Object.assign(previous, player().motion);
-      Object.assign(prevDummy, game.state.dummy);
+      Object.assign(previousTarget, activeTarget(game.state));
       dirty = true;
     },
     draw(alpha: number) {
@@ -106,12 +133,29 @@ export async function createView(
       if (!dirty && time === lastTime) return;
       lastTime = time;
       const current = player().motion;
-      const target = game.state.dummy;
-      const x = MathUtils.lerp(prevDummy.x, target.x, alpha),
-        z = MathUtils.lerp(prevDummy.z, target.z, alpha);
-      dummy(target, x, z);
-      marker.position.set(x, 0.023, z);
-      focusIcon.position.set(x, 2.18, z);
+      const target = activeTarget(game.state);
+      const x = MathUtils.lerp(previousTarget.x, target.x, alpha),
+        z = MathUtils.lerp(previousTarget.z, target.z, alpha);
+      dummy(target, x, z, !game.state.grunt);
+      const extra = game.state.extra;
+      const ex = extra ? MathUtils.lerp(previousExtra.x, extra.x, alpha) : 0;
+      const ez = extra ? MathUtils.lerp(previousExtra.z, extra.z, alpha) : 0;
+      extraDummy(extra ?? target, ex, ez, !!extra);
+      const p = player();
+      const id = p.motion.locked
+        ? p.focus
+        : p.combat.phase === "startup"
+          ? p.combat.tracking
+            ? p.combat.target
+            : null
+          : selectTarget(game.state, p);
+      const tx = id === "extra" ? ex : x,
+        tz = id === "extra" ? ez : z;
+      preview.visible =
+        !p.motion.locked && !!id && !!p.defense.hp && game.state.grunt?.phase !== "out";
+      preview.position.set(tx, 0.025, tz);
+      marker.position.set(tx, 0.023, tz);
+      focusIcon.position.set(tx, 2.18, tz);
       if (game.state.hitstop) alpha = 1;
       for (const key of ["x", "z", "vx", "vz", "distance"] as const) {
         pose[key] = MathUtils.lerp(previous[key], current[key], alpha);
@@ -119,10 +163,12 @@ export async function createView(
       const turn = angleDelta(previous.yaw, current.yaw);
       pose.yaw = previous.yaw + turn * alpha;
       pose.locked = current.locked;
-      marker.visible = pose.locked;
-      focusIcon.visible = pose.locked;
+      marker.visible = pose.locked && game.state.grunt?.phase !== "out";
+      focusIcon.visible =
+        marker.visible && (id === "extra" || game.state.grunt?.phase !== "windup");
       controller.follow(pose);
       impact.draw(camera, game.state.tick);
+      grunt.draw(game.state, x, z, camera);
       focusIcon.quaternion.copy(camera.quaternion);
       stage.occlusion(camera.position.x, camera.position.z);
       hero.pose(pose, time, turn, player());
@@ -141,6 +187,7 @@ export async function createView(
       dirty = false;
     },
     dispose() {
+      grunt.dispose();
       ink.dispose();
       impact.dispose();
       stage.dispose();

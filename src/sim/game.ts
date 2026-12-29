@@ -1,8 +1,10 @@
-import { type CombatEvent, spawnCombat, spawnDummy, stepCombat } from "./combat";
+import { type CombatEvent, spawnCombat, stepCombat } from "./combat";
+import { frozen, type Opponent, spawnDefense, spawnGrunt, spawnTarget } from "./enemies/grunt";
 import { gameConfig } from "./gameConfig";
 import { type ActionInput, type BufferedInput, bufferInput, neutral } from "./input";
 import { type Motion, spawnMotion } from "./movement";
 import { dojo, type RoomDef, type StageDef } from "./stages";
+import type { TargetId } from "./targeting";
 import { type AbilityId, type Loadout, resolvePlayerBuild, type Stats, starter } from "./weapons";
 
 export const HZ = 60;
@@ -17,6 +19,8 @@ export type SimEvent =
     }
   | { type: "runEnded"; summary: RunSummary };
 type GameOptions = {
+  opponent?: Opponent;
+  extra?: boolean;
   seed?: number;
   stage?: StageDef;
   loadout?: Loadout;
@@ -41,10 +45,15 @@ export type PlayerState = ReturnType<typeof resolvePlayerBuild> & {
   id: number;
   input: BufferedInput;
   motion: Motion;
+  focus: TargetId;
+  defense: ReturnType<typeof spawnDefense>;
   combat: ReturnType<typeof spawnCombat>;
 };
 export type State = {
-  dummy: ReturnType<typeof spawnDummy>;
+  extra: ReturnType<typeof spawnTarget> | null;
+  dummy: ReturnType<typeof spawnTarget>;
+  grunt: ReturnType<typeof spawnGrunt> | null;
+  slow: number;
   hitstop: number;
   tick: number;
   players: PlayerState[];
@@ -61,7 +70,14 @@ const stepSystems: System[] = [
   (state, inputs, emit) => {
     for (const player of state.players) {
       const input = inputs[player.id] ?? neutral;
-      bufferInput(player.input, input, state.tick, gameConfig.bufferTicks, state.hitstop > 0);
+      // A directional tap during hitstop keeps its world-space heading on release.
+      if (input.pressed.includes("fists")) {
+        player.combat.intent.x = input.x;
+        player.combat.intent.z = input.z;
+      }
+      // Unlock even on ticks where hitstop or Slip-Time pauses combat.
+      if (!input.held.includes("focus")) player.motion.locked = false;
+      bufferInput(player.input, input, state.tick, gameConfig.bufferTicks, frozen(state));
       for (const action of input.pressed)
         emit({ type: "actionPressed", playerId: player.id, action, tick: state.tick });
     }
@@ -71,6 +87,9 @@ const stepSystems: System[] = [
 
 // A new field must declare both its initial value and its snapshot representation.
 const saveSteps = {
+  grunt: (s) => structuredClone(s.grunt),
+  slow: (s) => s.slow,
+  extra: (s) => structuredClone(s.extra),
   dummy: (s) => structuredClone(s.dummy),
   hitstop: (s) => s.hitstop,
   tick: (s) => s.tick,
@@ -86,15 +105,28 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
     skills = [],
     modifiers = {},
   } = structuredClone(options);
+  let opponent = options.opponent ?? "dummy";
+  let extra = options.extra ?? false;
   const resetSteps = {
     tick: () => 0,
-    dummy: () => spawnDummy(stage.rooms[0]),
+    grunt: () => (opponent === "grunt" ? spawnGrunt(stage.rooms[0]) : null),
+    slow: () => 0,
+    extra: () => {
+      if (!extra) return null;
+      const t = spawnTarget(stage.rooms[0]);
+      t.x -= 3;
+      t.z += 1;
+      return t;
+    },
+    dummy: () => spawnTarget(stage.rooms[0]),
     hitstop: () => 0,
     players: () => [
       {
         id: 0,
+        defense: spawnDefense(),
         combat: spawnCombat(),
         motion: spawnMotion(stage.rooms[0]),
+        focus: "primary" as TargetId,
         ...resolvePlayerBuild(gameConfig.baseStats, loadout, skills, modifiers),
         input: { current: structuredClone(neutral), expires: {} },
       },
@@ -103,7 +135,10 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
   } satisfies { [K in keyof State]: () => State[K] };
   function initialize(): State {
     return {
+      extra: resetSteps.extra(),
       dummy: resetSteps.dummy(),
+      grunt: resetSteps.grunt(),
+      slow: resetSteps.slow(),
       hitstop: resetSteps.hitstop(),
       tick: resetSteps.tick(),
       players: resetSteps.players(),
@@ -122,14 +157,19 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
     },
     snapshot() {
       return {
+        extra: saveSteps.extra(state),
         dummy: saveSteps.dummy(state),
+        grunt: saveSteps.grunt(state),
+        slow: saveSteps.slow(state),
         hitstop: saveSteps.hitstop(state),
         tick: saveSteps.tick(state),
         players: saveSteps.players(state),
         rng: saveSteps.rng(state),
       };
     },
-    reset() {
+    reset(next: Opponent = opponent, withExtra = extra) {
+      extra = withExtra;
+      opponent = next;
       const summary = { stageId: stage.id, ticks: state.tick };
       state = initialize();
       emit({ type: "runEnded", summary });

@@ -4,13 +4,12 @@ import { angleDelta } from "./sim/movement";
 const mouseSensitivity = 0.004;
 const bindings: Record<string, Action> = {
   Mouse0: "fists",
-  Mouse2: "blade",
+  Mouse2: "focus",
   Mouse3: "gun",
   KeyQ: "gun",
   KeyF: "parry",
   ShiftLeft: "dodge",
-  KeyE: "focus",
-  Mouse1: "focus",
+  ShiftRight: "dodge",
   KeyR: "finisher",
 };
 const buttons = { fists: 2, blade: 3, gun: 7, parry: 4, dodge: 0, finisher: 1, focus: 11 } as const;
@@ -27,6 +26,8 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
   let previous = new Set<Action>();
   let heading: number | undefined;
   let suspended = false;
+  let lastDrillButton = 0;
+  let flickTicks = 0;
   let captured = false;
   let pending = false;
   let fallback = typeof canvas.requestPointerLock !== "function";
@@ -42,6 +43,7 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
     pressed.clear();
     previous.clear();
     heading = undefined;
+    flickTicks = 0;
     dx = dy = 0;
   }
   function denied() {
@@ -68,7 +70,7 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
       if (captured) fallback = false;
       if (suspended) releaseMouse();
       else if (lost) onPause();
-      for (const key of keys) if (key.startsWith("Mouse")) keys.delete(key);
+      if (!captured) clear();
     },
     { signal },
   );
@@ -113,6 +115,7 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
         captureMouse();
         return;
       }
+      if (e.button === 2 && !fallback) captureMouse();
       if (e.button === 1) e.preventDefault();
       down(`Mouse${e.button}`);
     },
@@ -135,15 +138,24 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
       clear();
       captureMouse();
     },
-    sample() {
+    sample(canCycle: boolean) {
       const pad = navigator.getGamepads?.().find((p) => p?.mapping === "standard");
+      const drillButton = pad?.buttons[15]?.pressed
+        ? 15
+        : pad?.buttons[13]?.pressed
+          ? 13
+          : pad?.buttons[14]?.pressed
+            ? 14
+            : 0;
+      const drill = drillButton === lastDrillButton ? 0 : drillButton;
+      lastDrillButton = drillButton;
       const held = new Set<Action>();
       for (const code of keys) {
         const action = bindings[code];
         if (action) held.add(action);
       }
       if (pad)
-        for (const action of Object.keys(buttons) as Action[]) {
+        for (const action of Object.keys(buttons) as (keyof typeof buttons)[]) {
           if (pad.buttons[buttons[action]]?.pressed) held.add(action);
         }
       for (const action of held) if (!previous.has(action)) pressed.add(action);
@@ -165,17 +177,24 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
       } else {
         heading = undefined;
       }
+      const look = stick(pad?.axes[2], pad?.axes[3]);
+      // A quick horizontal flick cycles on release. A held stick always orbits.
+      if (!canCycle) flickTicks = 0;
+      else if (Math.abs(look.x) > 0.78 && Math.abs(look.z) < 0.4 && !flickTicks) flickTicks = 1;
+      else if (flickTicks && Math.abs(look.x) < 0.25) {
+        if (flickTicks <= 10) pressed.add("cycle");
+        flickTicks = 0;
+      } else if (flickTicks) flickTicks++;
       const input: ActionInput = {
         ...move,
         held: [...held],
         pressed: [...pressed],
       };
-      const look = stick(pad?.axes[2], pad?.axes[3]);
       const lookX = dx * mouseSensitivity + (axis("ArrowRight", "ArrowLeft") + look.x) * 0.035;
       const lookY = dy * mouseSensitivity + (axis("ArrowDown", "ArrowUp") + look.z) * 0.025;
       pressed.clear();
       dx = dy = 0;
-      return { input, lookX, lookY };
+      return { input, lookX, lookY, drill };
     },
   };
 }

@@ -1,9 +1,11 @@
+import { cueActive, parryGrade } from "../sim/enemies/grunt";
 import type { Game } from "../sim/game";
+import { gameConfig } from "../sim/gameConfig";
 
 export function createHud(
   flags: URLSearchParams,
   game: Game,
-  reset: () => void,
+  reset: (switchOpponent?: boolean, toggleExtra?: boolean) => void,
   signal: AbortSignal,
   onResume: () => void,
 ) {
@@ -12,6 +14,32 @@ export function createHud(
   const button = document.querySelector("footer button");
   const menu = document.querySelector("dialog");
   const resume = document.querySelector("#resume");
+  const opponent = document.querySelector("#opponent");
+  const change = document.querySelector("#switch");
+  const bars = document.querySelector<HTMLElement>("#duel");
+  const cue = document.querySelector<HTMLElement>("#cue");
+  const you = document.querySelector("progress#player-hp") as HTMLProgressElement | null;
+  const enemy = document.querySelector("progress#grunt-hp") as HTMLProgressElement | null;
+  if (!opponent || !change || !bars || !cue || !you || !enemy)
+    throw new Error("Missing duel markup");
+  change.addEventListener(
+    "click",
+    () => {
+      reset(true);
+      play();
+    },
+    { signal },
+  );
+  const extra = document.querySelector("#extra");
+  if (!extra) throw new Error("Missing drill switch");
+  extra.addEventListener(
+    "click",
+    () => {
+      reset(false, true);
+      play();
+    },
+    { signal },
+  );
   const restart = document.querySelector("#restart");
   if (!menu || !resume || !restart) throw new Error("Missing pause menu");
   function play() {
@@ -30,7 +58,7 @@ export function createHud(
   menu.addEventListener("cancel", (e) => e.preventDefault(), { signal });
   signal.addEventListener("abort", () => menu.close(), { once: true });
   if (!fps || !debug || !button) throw new Error("Missing HUD markup");
-  button.addEventListener("click", reset, { signal });
+  button.addEventListener("click", () => reset(), { signal });
   window.addEventListener(
     "keydown",
     (e) => {
@@ -41,7 +69,9 @@ export function createHud(
         }
         return;
       }
-      if (e.code === "KeyT" && !e.repeat && !e.ctrlKey && !e.metaKey) reset();
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === "KeyV") reset(false, true);
+      if (e.code === "KeyT" || e.code === "KeyG") reset(e.code === "KeyG");
     },
     { signal },
   );
@@ -81,11 +111,62 @@ export function createHud(
     const player = game.state.players[0];
     if (!player) return;
     const { input, motion } = player;
-    const label = motion.locked ? "Unlock" : "Lock dummy";
-    const target = game.state.dummy;
-    const hint = target.hits
-      ? `${target.hits} HIT${target.hits === 1 ? "" : "S"}  /  ${target.guardDown ? "GUARD BROKEN" : "GUARD UP"}`
-      : "Tap to chain · Hold to break";
+    const g = game.state.grunt;
+    const toggle = g ? "Train on dummy" : "Fight Grunt";
+    if (opponent.textContent !== toggle) opponent.textContent = change.textContent = toggle;
+    bars.hidden = !g;
+    const extraLabel = game.state.extra ? "Remove dummy · V" : "Add dummy · V";
+    if (extra.textContent !== extraLabel) extra.textContent = extraLabel;
+    const label = motion.locked ? "Locked" : "Hold to lock";
+    let message = "",
+      style = "";
+    if (g) {
+      const d = player.defense;
+      if (you.max !== gameConfig.duel.playerHP) you.max = gameConfig.duel.playerHP;
+      if (enemy.max !== gameConfig.duel.gruntHP) enemy.max = gameConfig.duel.gruntHP;
+      if (you.value !== d.hp) you.value = d.hp;
+      if (enemy.value !== g.hp) enemy.value = g.hp;
+      if (!g.hp || !d.hp) {
+        message = `${!d.hp ? "DOWN" : "K.O."}  /  T · D-PAD ↓  REMATCH`;
+        style = "gold";
+      } else if (d.resultTicks && d.result && d.result !== "hurt") {
+        message = {
+          parry: "PERFECT PARRY!",
+          deflect: "DEFLECT!",
+          block: "EARLY BLOCK",
+          perfect: "SLIP-TIME",
+        }[d.result];
+        style = d.result === "parry" || d.result === "perfect" ? "gold" : "cyan";
+      } else if (d.action === "down" || d.action === "hurt") {
+        message = d.action === "down" ? "KNOCKDOWN" : "HIT";
+        style = "red";
+      } else if (g.phase === "windup") {
+        const now = cueActive(game.state);
+        style = g.rush ? "red" : now ? "gold" : "cyan";
+        message = g.rush
+          ? now
+            ? "SHIFT / A   DODGE NOW!"
+            : "RUSH  /  GET READY"
+          : now
+            ? "F / LB   PARRY NOW!"
+            : parryGrade(player, g.timer) === "deflect"
+              ? "F / LB   PARRY"
+              : "SWING  /  GET READY";
+      }
+    }
+    if (cue.textContent !== message) cue.textContent = message;
+    cue.hidden = !message;
+    if (cue.className !== style) cue.className = style;
+    const target =
+      game.state.extra && player.focus === "extra" ? game.state.extra : game.state.dummy;
+    const hint =
+      game.state.extra && motion.locked
+        ? "Wheel / stick flick · Switch"
+        : g
+          ? "F / LB Parry · Shift / A Dodge"
+          : target.hits
+            ? `${target.hits} HIT${target.hits === 1 ? "" : "S"}  /  ${target.guardDown ? "GUARD BROKEN" : "GUARD UP"}`
+            : "Tap to chain · Hold to break";
     if (drill && drill.textContent !== hint) drill.textContent = hint;
     if (focus && focus.textContent !== label) focus.textContent = label;
     if (debug.hidden || !input) return;

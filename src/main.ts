@@ -20,7 +20,10 @@ async function boot() {
   const controller = new AbortController();
   const { signal } = controller;
   const bus = new EventBus<GameEvents>();
-  const game = createGame({}, (event) => bus.emit("sim", event));
+  const game = createGame(
+    { extra: flags.has("extra"), opponent: flags.get("opponent") === "grunt" ? "grunt" : "dummy" },
+    (event) => bus.emit("sim", event),
+  );
   const room = game.stage.rooms.find((r) => r.id === (flags.get("room") ?? "dojo"));
   if (!room) throw new Error("Unknown room. Try ?room=dojo");
   const canvas = document.querySelector("canvas");
@@ -33,9 +36,12 @@ async function boot() {
   });
   const stopMeta = trackRuns(bus, { version: 1, unlocks: [] });
   const stopAudio = subscribeAudio(bus, muted, signal);
-  function reset() {
+  function reset(switchOpponent = false, toggleExtra = false) {
     sync();
-    game.reset();
+    game.reset(
+      switchOpponent ? (game.state.grunt ? "dummy" : "grunt") : undefined,
+      toggleExtra ? !game.state.extra : undefined,
+    );
     input.clear();
     view.reset();
     render(previous);
@@ -51,7 +57,16 @@ async function boot() {
     debt = 0,
     request = 0;
   function tick() {
-    const { input: actions, lookX, lookY } = input.sample();
+    const {
+      input: actions,
+      lookX,
+      lookY,
+      drill,
+    } = input.sample(!!game.state.extra && !!game.state.players[0]?.motion.locked);
+    if (drill) {
+      reset(drill === 15, drill === 14);
+      return;
+    }
     game.step([view.worldInput(actions, lookX, lookY)]);
   }
   function render(now: number) {
@@ -61,8 +76,8 @@ async function boot() {
     if (!paused && !document.hidden) {
       debt += Math.min(0.1, Math.max(0, now - previous) / 1000) * HZ;
       while (debt >= 1) {
-        tick();
         debt--;
+        tick();
       }
     }
     previous = now;

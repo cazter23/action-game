@@ -6,10 +6,20 @@ export const bareFists = {
   reach: 1.32,
   hold: 14,
   chain: [
-    { name: "Jab", side: -1, startup: 6, recovery: 9, stop: 4, force: 0.72, push: 0.12 },
-    { name: "Cross", side: 1, startup: 6, recovery: 10, stop: 5, force: 1, push: 0.2 },
+    {
+      name: "Jab",
+      damage: 10,
+      side: -1,
+      startup: 6,
+      recovery: 9,
+      stop: 4,
+      force: 0.72,
+      push: 0.12,
+    },
+    { name: "Cross", damage: 13, side: 1, startup: 6, recovery: 10, stop: 5, force: 1, push: 0.2 },
     {
       name: "Hook",
+      damage: 19,
       arc: true,
       side: -1,
       startup: 8,
@@ -19,5 +29,13 @@ export const bareFists = {
       push: 1.1,
     },
   ],
-  heavy: { name: "Breaker", startup: 18, recovery: 18, stop: 8, force: 1.65, push: 4.2 },
+  heavy: {
+    name: "Breaker",
+    damage: 32,
+    startup: 18,
+    recovery: 18,
+    stop: 8,
+    force: 1.65,
+    push: 4.2,
+  },
 } as const;

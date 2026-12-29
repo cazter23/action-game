@@ -1,4 +1,13 @@
-export const actions = ["fists", "blade", "gun", "parry", "dodge", "finisher", "focus"] as const;
+export const actions = [
+  "fists",
+  "blade",
+  "gun",
+  "parry",
+  "dodge",
+  "finisher",
+  "focus",
+  "cycle",
+] as const;
 export type Action = (typeof actions)[number];
 export type ActionInput = {
   x: number;
@@ -27,7 +36,12 @@ export function bufferInput(
     if (frozen) buffer.expires[action] = expiry + 1;
     else if (expiry <= tick) delete buffer.expires[action];
   }
-  for (const action of input.pressed) buffer.expires[action] = tick + duration;
+  // Focus is a hold. Releasing it also discards any queued target switch.
+  if (!input.held.includes("focus")) delete buffer.expires.cycle;
+  for (const action of input.pressed) {
+    if (action !== "focus" && (action !== "cycle" || input.held.includes("focus")))
+      buffer.expires[action] = tick + duration;
+  }
 }
 
 export function consume(buffer: BufferedInput, action: Action) {

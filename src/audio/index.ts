@@ -41,9 +41,36 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
   window.addEventListener("pointerdown", unlock, { signal });
   window.addEventListener("keydown", unlock, { signal });
   const off = bus.on("sim", (event) => {
-    if (event.type !== "impact" && event.type !== "swing") return;
+    if (
+      event.type !== "impact" &&
+      event.type !== "swing" &&
+      event.type !== "defense" &&
+      event.type !== "tell"
+    )
+      return;
     unlock();
     if (!ctx || !noise || ctx.state !== "running") return;
+    if (event.type === "tell") {
+      transient(ctx, noise, event.rush ? 1300 : 1800, event.rush ? 210 : 5100, 0.23, 0.01, 0.145);
+      return;
+    }
+    if (event.type === "defense") {
+      if (event.result === "perfect") transient(ctx, noise, 3100, 270, 0.15, 0.017, 0.15);
+      else if (event.result === "block") transient(ctx, noise, 920, 380, 0.24, 0.003, 0.09);
+      else if (event.result === "hurt") transient(ctx, noise, 820, 130, 0.41, 0.002, 0.15);
+      else {
+        transient(ctx, noise, 4800, 2100, 0.24, 0.001, 0.1);
+        const ring = ctx.createOscillator(),
+          gain = ctx.createGain();
+        ring.frequency.value = event.result === "parry" ? 1650 : 1090;
+        gain.gain.setValueAtTime(0.054, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
+        ring.connect(gain).connect(ctx.destination);
+        ring.start();
+        ring.stop(ctx.currentTime + 0.2);
+      }
+      return;
+    }
     if (event.type === "swing") {
       transient(ctx, noise, 450, 2100, event.heavy ? 0.15 : 0.094, 0.038, 0.115);
       return;

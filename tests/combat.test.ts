@@ -3,6 +3,7 @@ import type { Impact } from "../src/sim/combat";
 import { createGame } from "../src/sim/game";
 import { type ActionInput, neutral } from "../src/sim/input";
 
+const focus: ActionInput = { ...neutral, held: ["focus"] };
 const tap: ActionInput = { ...neutral, pressed: ["fists"] };
 const hold: ActionInput = { ...neutral, held: ["fists"] };
 
@@ -106,12 +107,13 @@ test("lock follows knockback and a second heavy stops at the rooftop boundary", 
   const { game, player, advance, hits } = drill();
   game.state.dummy.z = -9;
   player.motion.z = -6;
-  game.step([{ ...hold, pressed: ["focus", "fists"] }]);
-  advance(50, hold);
+  const lockedHeavy: ActionInput = { ...hold, held: ["fists", "focus"] };
+  game.step([{ ...lockedHeavy, pressed: ["focus", "fists"] }]);
+  advance(50, lockedHeavy);
   expect(game.state.dummy.z).toBeCloseTo(-11.465);
   expect(player.motion.locked).toBe(true);
-  game.step([{ ...hold, pressed: tap.pressed }]);
-  advance(40, hold);
+  game.step([{ ...lockedHeavy, pressed: tap.pressed }]);
+  advance(40, lockedHeavy);
   expect(hits[1]).toMatchObject({ heavy: true, brokeGuard: false });
   expect(game.state.dummy.z).toBeCloseTo(-11.465);
 });
@@ -120,8 +122,8 @@ test("buffered jab catches a retreating hook target, focus survives hitstop", ()
   const { game, advance, player, hits } = drill();
   game.step([tap]);
   advance(5);
-  game.step([{ ...tap, pressed: ["focus", "fists"] }]);
-  advance(10);
+  game.step([{ ...focus, pressed: ["focus", "fists"] }]);
+  advance(10, focus);
   expect(player.motion.locked).toBe(true);
   game.step([tap]);
   advance(12);
@@ -142,12 +144,12 @@ test("heavy freeze preserves buffered actions and emits one swing before impact"
     ["swing", 15],
     ["impact", 18],
   ]);
-  game.step([{ ...neutral, pressed: ["focus", "blade"] }]);
-  for (let i = 0; i < 7; i++) game.step([]);
+  game.step([{ ...focus, pressed: ["focus", "blade"] }]);
+  for (let i = 0; i < 7; i++) game.step([focus]);
   expect(game.state.hitstop).toBe(0);
   const player = game.state.players[0];
   expect(player?.motion.locked).toBe(false);
-  game.step([]);
+  game.step([focus]);
   expect(player?.motion.locked).toBe(true);
   expect(player?.input.expires.blade).toBe(33);
   for (let i = 0; i < 6; i++) game.step([]);

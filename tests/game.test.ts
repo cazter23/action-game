@@ -65,7 +65,15 @@ test("runtime config snapshots do not alias live tuning", () => {
     gameConfig.bufferTicks = 1;
     gameConfig.baseStats.parryTicks = 1;
     game.step([{ ...neutral, pressed: ["parry"] }]);
-    expect(game.state.players[0]?.input.expires.parry).toBe(2);
+    const player = game.state.players[0];
+    expect(player?.defense.action).toBe("parry");
+    expect(player?.input.expires.parry).toBeUndefined();
+    // A second press during recovery exercises the live one-tick buffer.
+    game.step([]);
+    game.step([{ ...neutral, pressed: ["parry"] }]);
+    expect(player?.input.expires.parry).toBe(4);
+    game.step([]);
+    expect(player?.input.expires.parry).toBeUndefined();
     expect(config.baseStats.parryTicks).toBe(8);
   } finally {
     restoreRuntimeConfig(config);

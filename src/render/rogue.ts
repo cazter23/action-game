@@ -3,13 +3,13 @@ import { joint, tailor } from "./parts";
 import { makeScarf } from "./scarf";
 
 const black = "#1d1c25",
-  jacket = "#373540",
   pants = "#494554",
   wrap = "#f5e2bc",
   skin = "#d68f65",
-  red = "#ff4215",
   gold = "#f5ac48";
-export function makeRogue() {
+export function makeRogue(enforcer = false) {
+  const jacket = enforcer ? "#cf832f" : "#373540";
+  const red = enforcer ? "#273a41" : "#ff4215";
   const { shape, band, finish } = tailor();
   const root = new Group(),
     pelvis = joint(root),
@@ -74,62 +74,78 @@ export function makeRogue() {
   band(torso, red, 0.621, 0.161, 0.15, 0.033);
 
   // Tapered jaw, ears, sharp brows and swept ink-black hair.
-  shape(head, skin, [
-    [-0.03, 0.052, 0.064, 0, -0.043],
-    [0.041, 0.108, 0.118],
-    [0.145, 0.13, 0.135],
-    [0.226, 0.08, 0.08],
-  ]);
-  for (const s of [-1, 1]) {
-    band(head, skin, 0.075, 0.027, 0.025, 0.061, s * 0.114, -0.003);
-    band(head, gold, 0.041, 0.012, 0.013, 0.023, s * 0.125, -0.011);
-    band(head, wrap, 0.079, 0.038, 0.009, 0.02, s * 0.052, -0.115);
-    band(head, black, 0.08, 0.012, 0.009, 0.025, s * 0.045, -0.123);
+  if (enforcer) {
+    // Padded helmet, smoked visor, respirator and shoulder plates.
     shape(head, black, [
-      [0.087, 0.011, 0.01, s * 0.018, -0.13],
-      [0.11, 0.021, 0.011, s * 0.079, -0.114],
+      [-0.046, 0.1, 0.118],
+      [0.08, 0.16, 0.17],
+      [0.245, 0.17, 0.172],
+      [0.31, 0.11, 0.13],
     ]);
-  }
-  band(head, "#75342b", 0.02, 0.031, 0.006, 0.008, 0, -0.113);
-  shape(head, black, [
-    [0.017, 0.101, 0.077, 0, 0.077],
-    [0.144, 0.151, 0.15, 0, 0.028],
-    [0.244, 0.128, 0.12],
-    [0.282, 0.05, 0.045],
-  ]);
-  for (let i = 0; i < 12; i++) {
-    const a = ((i + 0.4) * Math.PI) / 6,
-      x = Math.sin(a),
-      z = Math.cos(a);
-    const length = 0.182 + 0.054 * Math.sin(7 * i);
-    const color = i % 3 === 1 ? "#3d3031" : "#28232b";
-    shape(
-      head,
-      color,
-      [
-        [0.132, 0.066, 0.058, x * 0.087, z * 0.079],
-        [0.216, 0.068, 0.069, x * 0.106, z * 0.103],
+    band(head, jacket, 0.235, 0.185, 0.19, 0.083);
+    band(head, wrap, 0.136, 0.135, 0.042, 0.042, 0, -0.144);
+    band(head, red, 0.03, 0.123, 0.08, 0.12, 0, -0.13);
+    for (const s of [-1, 1]) {
+      band(head, gold, 0.034, 0.04, 0.047, 0.057, s * 0.097, -0.17);
+      band(torso, black, 0.47, 0.147, 0.135, 0.19, s * 0.26);
+    }
+  } else {
+    shape(head, skin, [
+      [-0.03, 0.052, 0.064, 0, -0.043],
+      [0.041, 0.108, 0.118],
+      [0.145, 0.13, 0.135],
+      [0.226, 0.08, 0.08],
+    ]);
+    for (const s of [-1, 1]) {
+      band(head, skin, 0.075, 0.027, 0.025, 0.061, s * 0.114, -0.003);
+      band(head, gold, 0.041, 0.012, 0.013, 0.023, s * 0.125, -0.011);
+      band(head, wrap, 0.079, 0.038, 0.009, 0.02, s * 0.052, -0.115);
+      band(head, black, 0.08, 0.012, 0.009, 0.025, s * 0.045, -0.123);
+      shape(head, black, [
+        [0.087, 0.011, 0.01, s * 0.018, -0.13],
+        [0.11, 0.021, 0.011, s * 0.079, -0.114],
+      ]);
+    }
+    band(head, "#75342b", 0.02, 0.031, 0.006, 0.008, 0, -0.113);
+    shape(head, black, [
+      [0.017, 0.101, 0.077, 0, 0.077],
+      [0.144, 0.151, 0.15, 0, 0.028],
+      [0.244, 0.128, 0.12],
+      [0.282, 0.05, 0.045],
+    ]);
+    for (let i = 0; i < 12; i++) {
+      const a = ((i + 0.4) * Math.PI) / 6,
+        x = Math.sin(a),
+        z = Math.cos(a);
+      const length = 0.182 + 0.054 * Math.sin(7 * i);
+      const color = i % 3 === 1 ? "#3d3031" : "#28232b";
+      shape(
+        head,
+        color,
         [
-          0.253 + 0.067 * Math.sin(i * 4 + 0.95),
-          0.002,
-          0.002,
-          x * length - 0.044,
-          z * length + 0.053,
+          [0.132, 0.066, 0.058, x * 0.087, z * 0.079],
+          [0.216, 0.068, 0.069, x * 0.106, z * 0.103],
+          [
+            0.253 + 0.067 * Math.sin(i * 4 + 0.95),
+            0.002,
+            0.002,
+            x * length - 0.044,
+            z * length + 0.053,
+          ],
         ],
-      ],
-      5,
-    );
-    shape(
-      head,
-      black,
-      [
-        [0.06 - 0.067 * z + Math.sin(8 * i) * 0.024, 0.002, 0.002, x * 0.168 + 0.032, z * 0.159],
-        [0.18, 0.059, 0.054, x * 0.111, z * 0.122],
-      ],
-      5,
-    );
+        5,
+      );
+      shape(
+        head,
+        black,
+        [
+          [0.06 - 0.067 * z + Math.sin(8 * i) * 0.024, 0.002, 0.002, x * 0.168 + 0.032, z * 0.159],
+          [0.18, 0.059, 0.054, x * 0.111, z * 0.122],
+        ],
+        5,
+      );
+    }
   }
-
   function limb(s: number) {
     const arm = joint(torso, s * 0.247, 0.456),
       elbow = joint(arm, 0, -0.302),
@@ -203,5 +219,5 @@ export function makeRogue() {
   }
   const limbs = [limb(-1), limb(1)];
   finish();
-  return { root, pelvis, torso, head, limbs, scarf: makeScarf(torso) };
+  return { root, pelvis, torso, head, limbs, scarf: enforcer ? () => {} : makeScarf(torso) };
 }

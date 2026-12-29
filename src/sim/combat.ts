@@ -1,8 +1,18 @@
+import {
+  activeTarget,
+  type DefenseEvent,
+  frozen,
+  stepDefense,
+  stepGrunt,
+  strikeGrunt,
+  type TellEvent,
+} from "./enemies/grunt";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
 import { consume } from "./input";
-import { angleDelta, move, slide, spawnMotion } from "./movement";
+import { angleDelta, move, slide } from "./movement";
 import type { RoomDef } from "./stages";
+import { selectTarget, type TargetId, targetFor, updateLock } from "./targeting";
 import { getActiveWeapon } from "./weapons";
 
 export type Impact = {
@@ -21,22 +31,10 @@ export type Impact = {
 };
 
 export type CombatEvent =
-  Impact | { type: "swing"; playerId: number; heavy: boolean; tick: number };
-
-export function spawnDummy(room: RoomDef) {
-  const [x, z] = room.focus;
-  return {
-    ...spawnMotion(room),
-    x,
-    z,
-    guardDown: 0,
-    recoil: 0,
-    recoilDuration: 0,
-    twist: 0,
-    pushTicks: 0,
-    hits: 0,
-  };
-}
+  | TellEvent
+  | DefenseEvent
+  | Impact
+  | { type: "swing"; playerId: number; heavy: boolean; tick: number };
 
 export function spawnCombat() {
   return {
@@ -50,30 +48,31 @@ export function spawnCombat() {
     yaw: 0,
     travel: 0,
     tracking: false,
+    intent: { x: 0, z: 0 },
+    target: "primary" as TargetId,
     hit: false,
   };
 }
 
-function begin(player: PlayerState, target: State["dummy"]) {
-  const {
-    motion: body,
-    combat: c,
-    input: { current },
-  } = player;
+function begin(state: State, player: PlayerState) {
+  const { motion: body, combat: c } = player;
+  const current = c.intent;
   const weapon = getActiveWeapon(player, "fists");
   c.index = c.chainLeft ? (c.index + 1) % weapon.chain.length : 0;
   c.phase = "startup";
   c.frame = 0;
   c.hit = c.heavy = c.released = c.swung = false;
   c.chainLeft = 0;
+  const picked = body.locked ? player.focus : selectTarget(state, player, false, current);
+  c.target = picked ?? "primary";
+  const target = targetFor(state, c.target);
   const x = target.x - body.x,
     z = target.z - body.z;
   const gap = Math.hypot(x, z);
   const directed = Math.hypot(current.x, current.z) > 0.1;
   const intent = directed ? Math.atan2(-current.x, -current.z) : body.yaw;
   const aim = Math.atan2(-x, -z);
-  const assist = body.locked || Math.abs(angleDelta(intent, aim)) < (directed ? 0.95 : 1.3);
-  const acquire = assist && gap <= (directed || body.locked ? weapon.range : 3.5);
+  const acquire = picked !== null && gap <= weapon.range;
   c.tracking = acquire;
   c.yaw = acquire ? aim : intent;
   c.travel = 0.24;
@@ -99,15 +98,19 @@ function attack(
     input: { current },
   } = player;
   const weapon = getActiveWeapon(player, "fists");
-  const target = state.dummy;
+  const target = targetFor(state, c.target);
   c.frame++;
   if (!current.held.includes("fists")) c.released = true;
   if (!c.released && c.frame >= weapon.hold) c.heavy = true;
   const light = weapon.chain[c.index] ?? weapon.chain[0];
   const t = Math.min(1, c.frame / light.startup);
   const prev = (c.frame - 1) / light.startup;
-  // Track a retreating target during the dash, without extending the reach
-  // of a whiff or turning the player once the attack has committed.
+  // Follow lateral footwork until the swing begins. A whiff never acquires
+  // a new target and the final three ticks always keep their committed aim.
+  if (c.tracking && !c.swung) {
+    const aim = Math.atan2(body.x - target.x, body.z - target.z);
+    c.yaw += Math.max(-0.12, Math.min(0.12, angleDelta(c.yaw, aim)));
+  }
   const gap = Math.hypot(target.x - body.x, target.z - body.z);
   const remaining = c.tracking ? Math.max(0, gap - weapon.standOff) : c.travel;
   const step = prev < 1 ? Math.min(remaining * (1 - ((1 - t) / (1 - prev)) ** 2), 1.6) : 0;
@@ -129,12 +132,15 @@ function attack(
     dz = target.z - body.z;
   const along = Math.max(0, Math.min(weapon.reach - 0.44, dx * x + dz * z));
   if (Math.hypot(dx - x * along, dz - z * along) > 0.44) return;
+  const grunt = target === state.grunt ? state.grunt : null;
+  if (grunt?.phase === "down") return;
+  if (grunt) strikeGrunt(grunt, move.damage, c.heavy);
   c.hit = true;
   c.chainLeft = c.heavy ? 0 : gameConfig.fists.chainTicks;
   state.hitstop = move.stop;
   target.hits++;
-  const brokeGuard = c.heavy && !target.guardDown;
-  if (c.heavy) target.guardDown = gameConfig.fists.guardTicks;
+  const brokeGuard = !grunt && c.heavy && !target.guardDown;
+  if (!grunt && c.heavy) target.guardDown = gameConfig.fists.guardTicks;
   target.twist = move.side * ("arc" in move ? 0.95 : 0.22 * move.force);
   target.recoilDuration = Math.round(14 * move.force);
   target.recoil = target.recoilDuration;
@@ -169,32 +175,67 @@ export function stepCombat(
     state.hitstop--;
     return;
   }
-  const target = state.dummy;
-  if (target.guardDown) target.guardDown--;
-  if (target.recoil) target.recoil--;
-  if (target.pushTicks) {
-    slide(target, room, target.vx, target.vz);
-    const damping = 1 - 1 / target.pushTicks--;
-    target.vx *= damping;
-    target.vz *= damping;
+  if (state.slow > 0) {
+    const skip = frozen(state);
+    state.slow--;
+    if (skip) return;
+  }
+  const targets = state.extra ? [activeTarget(state), state.extra] : [activeTarget(state)];
+  for (const target of targets) {
+    if (target.guardDown) target.guardDown--;
+    if (target.recoil) target.recoil--;
+    if (target.pushTicks) {
+      slide(target, room, target.vx, target.vz);
+      const damping = 1 - 1 / target.pushTicks--;
+      target.vx *= damping;
+      target.vz *= damping;
+    }
   }
   for (const player of state.players) {
     const { combat: c, motion: body, input } = player;
-    if (consume(input, "focus")) body.locked = !body.locked;
-    if (c.chainLeft) c.chainLeft--;
-    if (c.phase === "recovery" && ++c.frame >= strike(player).recovery) c.phase = "idle";
-    const link =
-      c.phase === "recovery" &&
-      c.hit &&
-      !c.heavy &&
-      c.frame + strike(player).stop >= gameConfig.fists.linkFromImpact;
-    if ((c.phase === "idle" || link) && consume(input, "fists")) begin(player, target);
-    if (c.phase === "idle") move(body, input.current, room, dt, target);
-    else if (c.phase === "startup") attack(state, player, room, emit);
-    const x = body.x - target.x,
-      z = body.z - target.z;
+    if (state.grunt?.phase === "out") {
+      if (c.phase === "recovery" && ++c.frame >= strike(player).recovery) c.phase = "idle";
+      continue;
+    }
+    if (player.defense.action === "out") continue;
+    updateLock(state, player);
+    if (!stepDefense(state, player, room)) {
+      if (c.chainLeft) c.chainLeft--;
+      if (c.phase === "recovery" && ++c.frame >= strike(player).recovery) c.phase = "idle";
+      const link =
+        c.phase === "recovery" &&
+        c.hit &&
+        !c.heavy &&
+        c.frame + strike(player).stop >= gameConfig.fists.linkFromImpact;
+      if ((c.phase === "idle" || link) && consume(input, "fists")) begin(state, player);
+      if (c.phase === "idle") move(body, input.current, room, dt, targetFor(state, player.focus));
+      else if (c.phase === "startup") attack(state, player, room, emit);
+    }
+  }
+  stepGrunt(state, room, emit);
+  // Keep the optional training bag from occupying the opponent's space.
+  if (state.extra) {
+    const primary = activeTarget(state);
+    const x = state.extra.x - primary.x,
+      z = state.extra.z - primary.z;
     const gap = Math.hypot(x, z);
-    if (gap < 0.78 && gap > 0) slide(body, room, x * (0.78 / gap - 1), z * (0.78 / gap - 1));
-    target.yaw = Math.atan2(x, z);
+    if (gap < 0.88) {
+      const nx = gap ? x / gap : 1,
+        nz = gap ? z / gap : 0;
+      slide(state.extra, room, nx * (0.88 - gap), nz * (0.88 - gap));
+      const left = 0.88 - Math.hypot(state.extra.x - primary.x, state.extra.z - primary.z);
+      if (left > 0) slide(primary, room, -nx * left, -nz * left);
+    }
+  }
+  for (const player of state.players) {
+    const body = player.motion;
+    if (!player.defense.hp || state.grunt?.hp === 0) body.locked = false;
+    for (const target of targets) {
+      const x = body.x - target.x,
+        z = body.z - target.z;
+      const gap = Math.hypot(x, z);
+      if (gap < 0.78 && gap > 0) slide(body, room, x * (0.78 / gap - 1), z * (0.78 / gap - 1));
+      if (target !== state.grunt) target.yaw = Math.atan2(x, z);
+    }
   }
 }

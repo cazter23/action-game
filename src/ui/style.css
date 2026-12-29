@@ -212,3 +212,89 @@ button:hover {
     top: 22vh;
   }
 }
+
+#duel,
+#cue {
+  position: fixed;
+  pointer-events: none;
+  left: 50%;
+  color: var(--paper);
+  background: var(--ink);
+  transform: translateX(-50%) rotate(-1deg);
+  font: 900 13px monospace;
+  padding: 8px 14px;
+}
+#duel {
+  top: 5vh;
+  width: min(38vw, 480px);
+  box-shadow: 3px 3px var(--paper);
+}
+#duel:not([hidden]) {
+  display: flex;
+  gap: 16px;
+}
+#duel label {
+  flex: 1;
+}
+#duel label:last-child {
+  text-align: right;
+}
+progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 9px;
+  margin-top: 4px;
+  background: #695850;
+  border: 0;
+  --bar: #38eff8;
+}
+#grunt-hp {
+  --bar: #ff5934;
+}
+progress::-webkit-progress-bar {
+  background: #695850;
+}
+progress::-webkit-progress-value {
+  background: var(--bar);
+}
+progress::-moz-progress-bar {
+  background: var(--bar);
+}
+#cue {
+  bottom: 16vh;
+  font:
+    bold italic clamp(14px, 2.2vw, 30px) Arial,
+    sans-serif;
+  transform: translateX(-50%) skew(-7deg) rotate(-3deg);
+  white-space: nowrap;
+  box-shadow: 4px 4px var(--ink);
+  color: var(--ink);
+  background: #30ecff;
+}
+#cue.red {
+  background: #ff5028;
+}
+#cue.gold {
+  background: #ffcb42;
+}
+@media (max-width: 780px) {
+  #duel {
+    left: auto;
+    right: 3vw;
+    transform: none;
+    top: 4vh;
+    font-size: 10px;
+    padding: 6px;
+    gap: 6px;
+  }
+  footer {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 90vw;
+    white-space: normal;
+  }
+  #cue {
+    bottom: 20vh;
+  }
+}

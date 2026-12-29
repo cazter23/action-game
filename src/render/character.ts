@@ -70,7 +70,7 @@ export function createCharacter(scene: Scene): CharacterRig {
       root.position.set(body.x, 0, body.z);
       root.rotation.y = body.yaw;
       pelvis.position.set(0, height, shift);
-      pelvis.rotation.y = pivot;
+      pelvis.rotation.set(0, pivot, 0);
       torso.rotation.set(
         -0.1 - run * (forward > 0 ? 0.265 : 0.085) * forward,
         0.31 * (1 - blend) - 0.18 * Math.sin(phase) * run,
@@ -137,6 +137,30 @@ export function createCharacter(scene: Scene): CharacterRig {
           elbow.rotation.x += 0.69 * extend;
         }
         hand.rotation.z = -s * 0.12;
+      }
+      const d = player.defense;
+      const evade = d.action === "dodge";
+      if (d.action === "parry" || evade) {
+        const lean = 1 - MathUtils.smoothstep(d.frame, d.duration * 0.5, d.duration);
+        torso.rotation.x -= lean * (evade ? 0.75 : 0.24);
+        torso.rotation.z += lean * (evade ? 0.36 : 0.12);
+        pelvis.position.y -= lean * (evade ? 0.16 : 0.07);
+        for (const { arm, elbow, thigh, shin, s } of limbs) {
+          arm.rotation.x = evade ? -0.85 : 0.65;
+          arm.rotation.z = s * (evade ? 0.68 : -0.42);
+          elbow.rotation.x = evade ? 0.65 : 1.73;
+          thigh.rotation.x += lean * (evade ? 0.43 : 0.2);
+          shin.rotation.x -= lean * (evade ? 0.86 : 0.4);
+        }
+      } else if (d.action === "hurt") {
+        torso.rotation.x += 0.78 * (1 - d.frame / d.duration);
+        torso.rotation.z += 0.28;
+      } else if (d.action === "out" || d.action === "down") {
+        const fall =
+          d.action === "out" ? 1 : Math.min(1, (d.frame + 1) / 6, (d.duration - d.frame) / 9);
+        pelvis.rotation.x = fall * 1.47;
+        pelvis.position.y -= 0.69 * fall;
+        torso.rotation.y = 0;
       }
       scarf(time, run, turn, torso.rotation.y);
     },
