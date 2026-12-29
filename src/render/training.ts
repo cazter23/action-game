@@ -1,5 +1,6 @@
 import {
   CanvasTexture,
+  CircleGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -80,20 +81,41 @@ export function createDummy(scene: Scene) {
     ring.position.set(0, 0.962, 0.305 + i * 0.003);
     bag.add(ring);
   }
+  const shadow = new Mesh(
+    new CircleGeometry(0.46, 24),
+    new MeshBasicMaterial({
+      color: "#1c131a",
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    }),
+  );
+  shadow.layers.set(1);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.02;
+  root.add(shadow);
   scene.add(root);
-  return (target: State["dummy"], x: number, z: number, visible: boolean) => {
+  return (target: State["dummy"], x: number, y: number, z: number, visible: boolean) => {
     root.visible = visible;
     if (!visible) return;
-    root.position.set(x, 0, z);
+    root.position.set(x, y, z);
     root.rotation.y = target.yaw;
+    const air = 1 / (1 + Math.max(0, y) * 0.35);
+    shadow.position.y = 0.02 - y;
+    shadow.scale.set(air, air, 1);
+    shadow.material.opacity = 0.22 * air;
     const duration = target.recoilDuration;
     const elapsed = duration - target.recoil;
     const decay = target.recoil / Math.max(1, duration);
     const buckle = Math.max(0, 1 - elapsed / 4) * decay;
     bag.scale.y = 1 - buckle * duration * 0.004;
+    const lift = Math.min(1, Math.max(0, y) / 0.25);
+    const airTilt =
+      lift * (-Math.min(0.45, y * 0.16) + Math.max(-0.22, Math.min(0.22, target.vy * 0.025)));
     bag.rotation.x =
       -target.recoil * 0.027 * Math.min(1, (elapsed + 0.4) / 3) +
-      0.12 * Math.sin(elapsed * 0.6) * decay;
+      0.12 * Math.sin(elapsed * 0.6) * decay +
+      airTilt;
     bag.rotation.y = target.twist * decay * Math.min(1, (elapsed + 1) / 3);
     bag.rotation.z = target.twist * decay * 0.24;
     for (const { pad, s } of guards) {
@@ -183,6 +205,7 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
   const off = bus.on("sim", (event) => {
     if (event.type === "runEnded") hit = undefined;
     if (event.type !== "impact") return;
+    if (hit && hit.tick === event.tick && (!event.brokeGuard || hit.brokeGuard)) return;
     hit = event;
     burst.material.map = textures[event.brokeGuard ? 2 : event.heavy ? 1 : 0] ?? null;
     burst.material.needsUpdate = true;
@@ -205,12 +228,12 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
       camera.rotateZ(-0.014 * direction * kick);
       streaks.visible = t < 0.6;
       streaks.quaternion.copy(camera.quaternion);
-      streaks.position.set(hit.x, 1.42, hit.z);
+      streaks.position.set(hit.x, 1.42 + hit.y, hit.z);
       streaks.translateX(direction * (0.21 + t * 0.98) * power);
       streaks.scale.set(direction * power * (1 - t), power * (0.8 + t), 1);
       burst.visible = true;
       burst.quaternion.copy(camera.quaternion);
-      burst.position.set(hit.x, 1.42 + t * 0.54, hit.z);
+      burst.position.set(hit.x, 1.42 + hit.y + t * 0.54, hit.z);
       burst.translateX(direction * (0.43 + t * 0.36) * power);
       burst.scale.setScalar((1.28 + t * 0.42) * Math.max(0.9, power));
       burst.material.opacity = Math.min(1, 3 * (1 - t));

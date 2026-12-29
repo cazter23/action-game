@@ -133,14 +133,17 @@ export async function createView(
       if (!dirty && time === lastTime) return;
       lastTime = time;
       const current = player().motion;
+      if (game.state.hitstop) alpha = 1;
       const target = activeTarget(game.state);
       const x = MathUtils.lerp(previousTarget.x, target.x, alpha),
+        y = MathUtils.lerp(previousTarget.y, target.y, alpha),
         z = MathUtils.lerp(previousTarget.z, target.z, alpha);
-      dummy(target, x, z, !game.state.grunt);
+      dummy(target, x, y, z, !game.state.grunt);
       const extra = game.state.extra;
       const ex = extra ? MathUtils.lerp(previousExtra.x, extra.x, alpha) : 0;
+      const ey = extra ? MathUtils.lerp(previousExtra.y, extra.y, alpha) : 0;
       const ez = extra ? MathUtils.lerp(previousExtra.z, extra.z, alpha) : 0;
-      extraDummy(extra ?? target, ex, ez, !!extra);
+      extraDummy(extra ?? target, ex, ey, ez, !!extra);
       const p = player();
       const id = p.motion.locked
         ? p.focus
@@ -150,14 +153,14 @@ export async function createView(
             : null
           : selectTarget(game.state, p);
       const tx = id === "extra" ? ex : x,
+        ty = id === "extra" ? ey : y,
         tz = id === "extra" ? ez : z;
       preview.visible =
         !p.motion.locked && !!id && !!p.defense.hp && game.state.grunt?.phase !== "out";
       preview.position.set(tx, 0.025, tz);
       marker.position.set(tx, 0.023, tz);
-      focusIcon.position.set(tx, 2.18, tz);
-      if (game.state.hitstop) alpha = 1;
-      for (const key of ["x", "z", "vx", "vz", "distance"] as const) {
+      focusIcon.position.set(tx, 2.18 + ty, tz);
+      for (const key of ["x", "y", "z", "vx", "vy", "vz", "distance"] as const) {
         pose[key] = MathUtils.lerp(previous[key], current[key], alpha);
       }
       const turn = angleDelta(previous.yaw, current.yaw);
@@ -168,7 +171,7 @@ export async function createView(
         marker.visible && (id === "extra" || game.state.grunt?.phase !== "windup");
       controller.follow(pose);
       impact.draw(camera, game.state.tick);
-      grunt.draw(game.state, x, z, camera);
+      grunt.draw(game.state, x, y, z, camera);
       focusIcon.quaternion.copy(camera.quaternion);
       stage.occlusion(camera.position.x, camera.position.z);
       hero.pose(pose, time, turn, player());

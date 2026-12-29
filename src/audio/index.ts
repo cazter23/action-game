@@ -29,6 +29,7 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
   if (muted || typeof AudioContext === "undefined") return () => {};
   let ctx: AudioContext | undefined;
   let noise: AudioBuffer | undefined;
+  let lastImpactTick = -1;
   function unlock() {
     if (!ctx) {
       ctx = new AudioContext();
@@ -41,6 +42,10 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
   window.addEventListener("pointerdown", unlock, { signal });
   window.addEventListener("keydown", unlock, { signal });
   const off = bus.on("sim", (event) => {
+    if (event.type === "runEnded") {
+      lastImpactTick = -1;
+      return;
+    }
     if (
       event.type !== "impact" &&
       event.type !== "swing" &&
@@ -75,6 +80,8 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
       transient(ctx, noise, 450, 2100, event.heavy ? 0.15 : 0.094, 0.038, 0.115);
       return;
     }
+    if (event.tick === lastImpactTick) return;
+    lastImpactTick = event.tick;
     const power = event.force;
     const start = ctx.currentTime;
     const end = start + 0.15 * power;

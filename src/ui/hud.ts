@@ -172,10 +172,10 @@ export function createHud(
     if (debug.hidden || !input) return;
     debug.textContent = [
       `DOJO / ${paused ? "PAUSED" : "LIVE"}   #${game.state.tick}`,
-      `pos    ${motion.x.toFixed(2)}  ${motion.z.toFixed(2)}`,
+      `pos    ${motion.x.toFixed(2)}  ${motion.y.toFixed(2)}  ${motion.z.toFixed(2)}`,
       `speed  ${Math.hypot(motion.vx, motion.vz).toFixed(2)} m/s`,
       `move   ${input.current.x.toFixed(2)}  ${input.current.z.toFixed(2)}`,
-      `fists  ${player.combat.phase} ${player.combat.frame} / stop ${game.state.hitstop}`,
+      `${player.combat.slot.padEnd(6)} ${player.combat.phase} ${player.combat.frame} / stop ${game.state.hitstop}`,
       `held   ${input.current.held.join(" ") || "—"}`,
       `buffer ${Object.keys(input.expires).join(" ") || "—"}`,
     ].join("\n");

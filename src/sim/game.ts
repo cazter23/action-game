@@ -5,7 +5,16 @@ import { type ActionInput, type BufferedInput, bufferInput, neutral } from "./in
 import { type Motion, spawnMotion } from "./movement";
 import { dojo, type RoomDef, type StageDef } from "./stages";
 import type { TargetId } from "./targeting";
-import { type AbilityId, type Loadout, resolvePlayerBuild, type Stats, starter } from "./weapons";
+import {
+  type AbilityId,
+  getActiveWeapon,
+  isMeleeWeapon,
+  type Loadout,
+  meleeSlots,
+  resolvePlayerBuild,
+  type Stats,
+  starter,
+} from "./weapons";
 
 export const HZ = 60;
 export type RunSummary = { stageId: string; ticks: number };
@@ -71,7 +80,11 @@ const stepSystems: System[] = [
     for (const player of state.players) {
       const input = inputs[player.id] ?? neutral;
       // A directional tap during hitstop keeps its world-space heading on release.
-      if (input.pressed.includes("fists")) {
+      if (
+        meleeSlots.some(
+          (slot) => input.pressed.includes(slot) && isMeleeWeapon(getActiveWeapon(player, slot)),
+        )
+      ) {
         player.combat.intent.x = input.x;
         player.combat.intent.z = input.z;
       }

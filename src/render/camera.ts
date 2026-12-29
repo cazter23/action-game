@@ -10,10 +10,11 @@ export function createCameraController(room: RoomDef) {
   let manualTicks = 0;
   let pullback = 0,
     offset = 0,
-    extraDistance = 0;
+    extraDistance = 0,
+    liftY = 0;
   function reset() {
     manualTicks = 0;
-    pullback = offset = extraDistance = 0;
+    pullback = offset = extraDistance = liftY = 0;
     // Open at a three-quarter angle so the fighter doesn't hide the target.
     yaw = 0.68;
     pitch = 0.24;
@@ -25,6 +26,7 @@ export function createCameraController(room: RoomDef) {
     reset,
     steer(body: Motion, dx: number, dy: number, target: Motion) {
       pullback += 0.12 * (Math.min(0.46, Math.hypot(body.vx, body.vz) * 0.072) - pullback);
+      liftY += 0.16 * (Math.max(0, body.y) * 0.85 - liftY);
       pitch = MathUtils.clamp(pitch + dy, -0.52, 1.53);
       yaw -= dx;
       if (dx || dy) manualTicks = 90;
@@ -77,7 +79,7 @@ export function createCameraController(room: RoomDef) {
         (xClearance - Math.sign(ux) * focusX) / (Math.abs(ux) || 0.001),
         (zClearance - Math.sign(uz) * focusZ) / (Math.abs(uz) || 0.001),
       );
-      const targetY = MathUtils.lerp(Math.min(1.48, 0.59 + radius * 0.178), 1, low);
+      const targetY = MathUtils.lerp(Math.min(1.48, 0.59 + radius * 0.178), 1, low) + liftY;
       const lift = Math.sqrt(
         Math.max(0, Math.min(boom * Math.cos(elevation), 3.9) ** 2 - radius ** 2),
       );
@@ -85,7 +87,7 @@ export function createCameraController(room: RoomDef) {
       const height =
         elevation < 0
           ? Math.max(0.16, targetY + rise + lift * (1 - low))
-          : targetY + Math.max(rise, lift);
+          : Math.max(0.16, targetY + Math.max(rise, lift));
       camera.position.set(focusX + ux * radius, height, focusZ + uz * radius);
       camera.lookAt(focusX, targetY, focusZ);
     },

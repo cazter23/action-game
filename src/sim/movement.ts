@@ -3,9 +3,11 @@ import type { ActionInput } from "./input";
 import { PROP_TYPES, type RoomDef } from "./stages";
 
 export const radius = 0.36;
+export const capsuleHeight = 1.85;
+export const verticalHitRange = 1.55;
 export function spawnMotion(room: RoomDef) {
   const [x, z] = room.spawn;
-  return { x, z, vx: 0, vz: 0, yaw: 0, distance: 0, locked: false };
+  return { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: 0, distance: 0, locked: false };
 }
 export type Motion = ReturnType<typeof spawnMotion>;
 export function angleDelta(from: number, to: number) {
@@ -28,7 +30,8 @@ export function slide(body: Motion, room: RoomDef, dx: number, dz: number) {
       center: [x, y, z],
       size: [w, h, d],
     } of room.props) {
-      if (!PROP_TYPES[kind].solid || y - h / 2 >= 1.85 || y + h / 2 <= 0) continue;
+      if (!PROP_TYPES[kind].solid || y - h / 2 >= body.y + capsuleHeight || y + h / 2 <= body.y)
+        continue;
       const nx = body.x - clamp(body.x, x - w / 2, x + w / 2);
       const nz = body.z - clamp(body.z, z - d / 2, z + d / 2);
       const separation = Math.hypot(nx, nz);
@@ -38,6 +41,26 @@ export function slide(body: Motion, room: RoomDef, dx: number, dz: number) {
       body.z += nz * push;
     }
   }
+}
+
+export function stepVertical(
+  body: Motion,
+  dt: number,
+  gravity = gameConfig.vertical.gravity,
+): boolean {
+  if (body.y <= 0 && body.vy <= 0) {
+    body.y = 0;
+    body.vy = 0;
+    return true;
+  }
+  body.vy = Math.max(-gameConfig.vertical.maxFallSpeed, body.vy - gravity * dt);
+  body.y += body.vy * dt;
+  if (body.y <= 0) {
+    body.y = 0;
+    body.vy = 0;
+    return true;
+  }
+  return false;
 }
 
 export function move(

@@ -2,8 +2,9 @@ import { attackTarget } from "../director";
 import type { PlayerState, State } from "../game";
 import { gameConfig } from "../gameConfig";
 import { consume } from "../input";
-import { slide, spawnMotion } from "../movement";
+import { slide, spawnMotion, verticalHitRange } from "../movement";
 import type { RoomDef } from "../stages";
+import { getActiveWeapon, type HitReaction, isMeleeWeapon, meleeSlots } from "../weapons";
 
 export type Opponent = "dummy" | "grunt";
 export type DefenseEvent = {
@@ -27,9 +28,12 @@ export function spawnTarget(room: RoomDef) {
     twist: 0,
     pushTicks: 0,
     hits: 0,
+    juggleTicks: 0,
+    juggleCount: 0,
+    slammed: false,
   };
 }
-type Phase = "approach" | "windup" | "recover" | "stagger" | "down" | "out";
+type Phase = "approach" | "windup" | "recover" | "stagger" | "launched" | "down" | "out";
 export function spawnGrunt(room: RoomDef) {
   return {
     ...spawnTarget(room),
@@ -86,11 +90,47 @@ function setPhase(g: ReturnType<typeof spawnGrunt>, phase: Phase, timer: number)
   g.timer = g.duration = timer;
   g.stride = 0;
 }
-export function strikeGrunt(g: ReturnType<typeof spawnGrunt>, damage: number, heavy: boolean) {
+export function landTarget(state: State, target: ReturnType<typeof spawnTarget>) {
+  target.juggleTicks = 0;
+  target.juggleCount = 0;
+  const slammed = target.slammed;
+  target.slammed = false;
+  target.recoilDuration = slammed ? 18 : 10;
+  target.recoil = target.recoilDuration;
+  if (target === state.grunt && state.grunt.hp > 0 && state.grunt.phase === "launched") {
+    setPhase(
+      state.grunt,
+      "down",
+      slammed ? gameConfig.vertical.slamDownTicks : gameConfig.vertical.launchDownTicks,
+    );
+  }
+}
+export function strikeGrunt(
+  g: ReturnType<typeof spawnGrunt>,
+  damage: number,
+  reaction: HitReaction,
+) {
   g.hp = Math.max(0, g.hp - damage);
-  if (!g.hp) setPhase(g, "out", 0);
-  else if (heavy) setPhase(g, "down", 43);
-  else if (g.phase !== "windup" || !g.rush) setPhase(g, "stagger", 13);
+  if (!g.hp) {
+    setPhase(g, "out", 0);
+    return;
+  }
+  if (reaction === "launch") {
+    setPhase(g, "launched", 0);
+    return;
+  }
+  if (reaction === "slam") {
+    if (g.y > 0 || g.vy > 0) setPhase(g, "launched", 0);
+    else setPhase(g, "down", gameConfig.vertical.slamDownTicks);
+    return;
+  }
+  if (reaction === "knockdown") {
+    if (g.phase === "launched" || g.y > 0 || g.vy > 0) setPhase(g, "launched", 0);
+    else setPhase(g, "down", 43);
+    return;
+  }
+  if (g.phase === "launched" || g.y > 0 || g.vy > 0) return;
+  if (g.phase !== "windup" || !g.rush) setPhase(g, "stagger", 13);
 }
 
 function defend(p: PlayerState, action: PlayerState["defense"]["action"], duration: number) {
@@ -109,7 +149,14 @@ export function stepDefense(state: State, p: PlayerState, room: RoomDef) {
   const cfg = gameConfig.duel;
   if (d.resultTicks > 0) d.resultTicks--;
   if (d.action === "out") return true;
-  if (d.action === "dodge" && d.perfect && d.frame >= 6 && p.input.expires.fists !== undefined)
+  if (
+    d.action === "dodge" &&
+    d.perfect &&
+    d.frame >= 6 &&
+    meleeSlots.some(
+      (slot) => isMeleeWeapon(getActiveWeapon(p, slot)) && p.input.expires[slot] !== undefined,
+    )
+  )
     d.action = "ready";
   if (d.action !== "ready" && ++d.frame >= d.duration) d.action = "ready";
   if (
@@ -132,6 +179,7 @@ export function stepDefense(state: State, p: PlayerState, room: RoomDef) {
         !!g &&
         g.phase === "windup" &&
         g.timer <= cfg.perfectTicks &&
+        Math.abs(body.y - g.y) < verticalHitRange &&
         Math.hypot(body.x - g.x, body.z - g.z) <= (g.rush ? 3.5 : 1.5);
     } else if (consume(p.input, "parry")) {
       defend(p, "parry", p.stats.parryTicks + cfg.parryGrace + cfg.blockGrace + 7);
@@ -154,7 +202,10 @@ function resolve(state: State, p: PlayerState, g: ReturnType<typeof spawnGrunt>,
     dz = body.z - g.z;
   const rush = g.rush;
   const distance = Math.hypot(dx, dz);
-  const connects = distance <= (rush ? 1.85 : 1.5) && dx * g.aimX + dz * g.aimZ > distance * 0.5;
+  const connects =
+    distance <= (rush ? 1.85 : 1.5) &&
+    dx * g.aimX + dz * g.aimZ > distance * 0.5 &&
+    Math.abs(body.y - g.y) < verticalHitRange;
   const event = { type: "defense", tick: state.tick, x: body.x, z: body.z } as const;
   function feedback(result: DefenseEvent["result"], reach = 0) {
     d.result = result;
@@ -199,7 +250,7 @@ function resolve(state: State, p: PlayerState, g: ReturnType<typeof spawnGrunt>,
 export function stepGrunt(state: State, room: RoomDef, emit: Emit) {
   const g = state.grunt;
   const p = attackTarget(state);
-  if (!g || !p) return;
+  if (!g || !p || g.phase === "launched" || g.y > 0) return;
   const dx = p.motion.x - g.x,
     dz = p.motion.z - g.z;
   const gap = Math.hypot(dx, dz) || 0.001;

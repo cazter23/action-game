@@ -1,5 +1,16 @@
 export const gameConfig = {
   movement: { speed: 6.4, acceleration: 65, braking: 85, turnRate: 25 },
+  vertical: {
+    gravity: 24,
+    juggleGravity: 11,
+    maxFallSpeed: 24,
+    launchVy: 10.8,
+    juggleVy: 4.8,
+    juggleTicks: 22,
+    slamVy: -18,
+    launchDownTicks: 26,
+    slamDownTicks: 43,
+  },
   fists: { chainTicks: 32, linkFromImpact: 6, guardTicks: 180 },
   lockRange: 10,
   duel: {

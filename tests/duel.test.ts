@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
+import { applyTargetReaction } from "../src/sim/combat";
+import { strikeGrunt } from "../src/sim/enemies/grunt";
 import { createGame, type SimEvent } from "../src/sim/game";
+import { gameConfig } from "../src/sim/gameConfig";
 import { type ActionInput, neutral } from "../src/sim/input";
+import { selectTarget } from "../src/sim/targeting";
 
 function duel() {
   const events: SimEvent[] = [];
@@ -145,4 +149,143 @@ test("a directional dodge slides along the rooftop limit and cannot repeat while
   advance(24, { ...neutral, held: ["dodge"] });
   expect(p.motion.x).toBeCloseTo(11.465);
   expect(p.defense.action).toBe("ready");
+});
+
+test("grounded grunt swings miss an airborne player while still hitting when grounded", () => {
+  const airborne = duel();
+  airborne.windup(1);
+  airborne.p.motion.y = 2;
+  airborne.advance(1);
+  expect(airborne.p.defense.hp).toBe(100);
+  expect(airborne.g.phase).toBe("recover");
+
+  const grounded = duel();
+  grounded.windup(1);
+  grounded.advance(1);
+  expect(grounded.p.defense.hp).toBe(84);
+  expect(grounded.g.phase).toBe("recover");
+});
+
+test("dodging high above a grounded grunt rush does not trigger Slip-Time", () => {
+  const { game, p, g, windup, press, advance } = duel();
+  windup(1);
+  advance(1);
+  windup(1);
+  expect(g.rush).toBe(true);
+  p.motion.y = 2;
+  p.motion.vy = 4;
+  press("dodge");
+  expect(game.state.slow).toBe(0);
+  expect(p.defense.perfect).toBe(false);
+  expect(p.defense.resultTicks).toBe(0);
+  expect(p.defense.result).not.toBe("perfect");
+});
+
+test("launched grunt stays suspended and targetable through mid-air stagger, then lands down", () => {
+  const { game, p, g, advance } = duel();
+  strikeGrunt(g, 10, "launch");
+  applyTargetReaction(g, "launch");
+  expect(g.phase).toBe("launched");
+  const x0 = g.x;
+  const z0 = g.z;
+
+  advance(6);
+  expect(g.y).toBeGreaterThan(0);
+  expect(g.x).toBe(x0);
+  expect(g.z).toBe(z0);
+  expect(g.phase).toBe("launched");
+  expect(selectTarget(game.state, p)).toBe("primary");
+
+  strikeGrunt(g, 5, "stagger");
+  applyTargetReaction(g, "stagger");
+  expect(g.phase).toBe("launched");
+  expect(g.juggleCount).toBe(1);
+
+  for (let i = 0; i < 120 && g.y > 0; i++) advance(1);
+  expect(g.y).toBe(0);
+  expect(g.vy).toBe(0);
+  expect(g.juggleTicks).toBe(0);
+  expect(g.juggleCount).toBe(0);
+  expect(g.phase).toBe("down");
+  expect(g.duration).toBe(gameConfig.vertical.launchDownTicks);
+  expect(g.timer).toBe(gameConfig.vertical.launchDownTicks - 1);
+});
+
+test("slam spikes an airborne grunt to slamDownTicks and downs a grounded grunt directly", () => {
+  const air = duel();
+  const v = gameConfig.vertical;
+  strikeGrunt(air.g, 10, "launch");
+  applyTargetReaction(air.g, "launch");
+  air.advance(8);
+  expect(air.g.y).toBeGreaterThan(0);
+
+  strikeGrunt(air.g, 10, "slam");
+  applyTargetReaction(air.g, "slam");
+  expect(air.g.vy).toBe(v.slamVy);
+  expect(air.g.juggleTicks).toBe(0);
+  expect(air.g.slammed).toBe(true);
+  expect(air.g.phase).toBe("launched");
+
+  for (let i = 0; i < 60 && air.g.y > 0; i++) air.advance(1);
+  expect(air.g.y).toBe(0);
+  expect(air.g.slammed).toBe(false);
+  expect(air.g.phase).toBe("down");
+  expect(air.g.duration).toBe(v.slamDownTicks);
+  expect(air.g.timer).toBe(v.slamDownTicks - 1);
+
+  const ground = duel();
+  strikeGrunt(ground.g, 10, "slam");
+  applyTargetReaction(ground.g, "slam");
+  expect(ground.g.y).toBe(0);
+  expect(ground.g.vy).toBe(0);
+  expect(ground.g.phase).toBe("down");
+  expect(ground.g.timer).toBe(v.slamDownTicks);
+});
+
+test("reset restores mid-juggle and mid-slam state cleanly", () => {
+  const { game, g, advance } = duel();
+  const before = game.snapshot();
+  strikeGrunt(g, 10, "launch");
+  applyTargetReaction(g, "launch");
+  advance(5);
+  applyTargetReaction(g, "juggle");
+  applyTargetReaction(g, "slam");
+  expect(g.slammed).toBe(true);
+  expect(g.juggleCount).toBe(1);
+  expect(g.y).toBeGreaterThan(0);
+
+  game.reset();
+  expect(game.snapshot()).toEqual(before);
+});
+
+test("mid-air knockdown drops grunt into down on landing, and mid-air stagger clears slam flag", () => {
+  const ko = duel();
+  const v = gameConfig.vertical;
+  strikeGrunt(ko.g, 10, "launch");
+  applyTargetReaction(ko.g, "launch");
+  ko.advance(6);
+  expect(ko.g.y).toBeGreaterThan(0);
+
+  strikeGrunt(ko.g, 10, "knockdown");
+  applyTargetReaction(ko.g, "knockdown");
+  expect(ko.g.phase).toBe("launched");
+  expect(ko.g.juggleTicks).toBe(0);
+  expect(ko.g.slammed).toBe(true);
+  for (let i = 0; i < 120 && ko.g.y > 0; i++) ko.advance(1);
+  expect(ko.g.phase).toBe("down");
+  expect(ko.g.duration).toBe(v.slamDownTicks);
+
+  const caught = duel();
+  strikeGrunt(caught.g, 10, "launch");
+  applyTargetReaction(caught.g, "launch");
+  caught.advance(8);
+  strikeGrunt(caught.g, 10, "slam");
+  applyTargetReaction(caught.g, "slam");
+  expect(caught.g.slammed).toBe(true);
+  strikeGrunt(caught.g, 5, "stagger");
+  applyTargetReaction(caught.g, "stagger");
+  expect(caught.g.slammed).toBe(false);
+  for (let i = 0; i < 120 && caught.g.y > 0; i++) caught.advance(1);
+  expect(caught.g.phase).toBe("down");
+  expect(caught.g.duration).toBe(v.launchDownTicks);
 });

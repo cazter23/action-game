@@ -1,9 +1,14 @@
+import { activeTarget } from "./enemies/grunt";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
 import { consume } from "./input";
 import { getActiveWeapon } from "./weapons";
 
 export type TargetId = "primary" | "extra";
+export type Target = State["dummy"] | NonNullable<State["grunt"]>;
+export function liveTargets(state: State): Target[] {
+  return state.extra ? [activeTarget(state), state.extra] : [activeTarget(state)];
+}
 export function targetFor(state: State, id: TargetId) {
   return id === "extra" && state.extra ? state.extra : (state.grunt ?? state.dummy);
 }
@@ -22,12 +27,12 @@ export function selectTarget(
   p: PlayerState,
   locking = false,
   direction: { x: number; z: number } = p.input.current,
+  range: number = getActiveWeapon(p, "fists").range,
 ): TargetId | null {
   const body = p.motion;
   const { x, z } = direction;
   const length = Math.hypot(x, z);
   const directed = length > 0.1;
-  const range = getActiveWeapon(p, "fists").range;
   let best: TargetId | null = null,
     score = -Infinity;
   for (const id of ["primary", "extra"] as const) {

@@ -1,5 +1,43 @@
 import { bareFists } from "./bareFists";
 
+export type MeleeSlot = "fists" | "blade";
+export type HitReaction = "stagger" | "knockdown" | "launch" | "juggle" | "slam";
+export type HitShape =
+  | { readonly kind: "capsule"; readonly reach: number; readonly radius: number }
+  | { readonly kind: "arc"; readonly reach: number; readonly halfAngle: number };
+export type MeleeMove = {
+  readonly name: string;
+  readonly damage: number;
+  readonly side: -1 | 1;
+  readonly startup: number;
+  readonly recovery: number;
+  readonly stop: number;
+  readonly force: number;
+  readonly push: number;
+  readonly arc?: true;
+  readonly hitShape: HitShape;
+  readonly reaction: HitReaction;
+  readonly guardBreak?: boolean;
+  readonly pushTicks?: number;
+  readonly liftVy?: number;
+  readonly airHangTicks?: number;
+};
+export type MeleeWeapon = {
+  readonly slot: MeleeSlot;
+  readonly name: string;
+  readonly range: number;
+  readonly standOff: number;
+  readonly hold: number;
+  readonly chain: readonly [MeleeMove, ...MeleeMove[]];
+  readonly heavy: Omit<MeleeMove, "side">;
+};
+
+export const meleeSlots: readonly MeleeSlot[] = ["fists", "blade"];
+
+export function isMeleeWeapon(weapon: { readonly slot: string }): weapon is MeleeWeapon {
+  return "chain" in weapon;
+}
+
 export const WEAPONS = {
   bareFists,
   katana: { slot: "blade", name: "Katana" },
@@ -7,6 +45,7 @@ export const WEAPONS = {
 } as const;
 
 export type WeaponId = keyof typeof WEAPONS;
+export type WeaponDef = (typeof WEAPONS)[WeaponId];
 type Slot = (typeof WEAPONS)[WeaponId]["slot"];
 type InSlot<S extends Slot> = {
   [Id in WeaponId]: (typeof WEAPONS)[Id]["slot"] extends S ? Id : never;

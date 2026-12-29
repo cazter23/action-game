@@ -48,7 +48,7 @@ export function createGrunt(scene: Scene, bus: EventBus<GameEvents>) {
   });
   return {
     dispose,
-    draw(state: State, x: number, z: number, camera: PerspectiveCamera) {
+    draw(state: State, x: number, y: number, z: number, camera: PerspectiveCamera) {
       const g = state.grunt;
       root.visible = !!g;
       warning.visible = core.visible = spark.visible = false;
@@ -71,33 +71,42 @@ export function createGrunt(scene: Scene, bus: EventBus<GameEvents>) {
             : 0;
       const stride = Math.min(1, g.stride * 16);
       const beat = Math.sin(g.distance * 3.4) * stride;
-      root.position.set(x, 0, z);
+      root.position.set(x, y, z);
       root.rotation.y = g.yaw + Math.PI;
-      pelvis.position.y = 0.87 - 0.68 * fall - 0.055 * load - 0.03 * Math.abs(beat);
-      pelvis.rotation.x = 1.49 * fall;
+      const air = 1 / (1 + Math.max(0, y) * 0.35);
+      shadow.position.y = 0.02 - y / root.scale.y;
+      shadow.scale.set(air, air, 1);
+      shadow.material.opacity = 0.28 * air;
+      const airborne =
+        g.phase === "launched" || y > 0.05
+          ? Math.min(1, y / 0.6 + (g.phase === "launched" ? 0.35 : 0))
+          : 0;
+      pelvis.position.y =
+        0.87 - 0.68 * fall * (1 - airborne) - 0.055 * load - 0.03 * Math.abs(beat);
+      pelvis.rotation.x = 1.49 * fall * (1 - airborne);
       torso.rotation.set(
-        -0.16 + 0.57 * stagger - 0.43 * swing - (rush ? 0.37 : 0.05) * load,
-        -0.23 - 0.66 * load + 0.93 * swing + g.twist * stagger,
+        -0.16 + 0.57 * stagger - 0.43 * swing - (rush ? 0.37 : 0.05) * load + 0.42 * airborne,
+        -0.23 - 0.66 * load + 0.93 * swing + g.twist * (stagger + 0.35 * airborne),
         -0.19 * stagger,
       );
       head.rotation.set(-torso.rotation.x * 0.75, -torso.rotation.y * 0.8, 0);
       for (const { s, arm, elbow, thigh, shin, foot } of limbs) {
         const active = s === 1;
         arm.rotation.set(
-          0.27 - 0.83 * stagger + (active ? 1.52 * swing - 1.14 * load : 0),
+          0.27 - 0.83 * stagger + (active ? 1.52 * swing - 1.14 * load : 0) - 0.75 * airborne,
           active ? -0.55 * swing : 0,
-          s * (0.28 + 0.4 * stagger + (active ? 0.83 * load : 0)),
+          s * (0.28 + 0.4 * stagger + (active ? 0.83 * load : 0) + 0.55 * airborne),
         );
         elbow.rotation.x = 1.76 - (active ? 1.55 * swing + 0.62 * load : 0) - 0.94 * fall;
         const step = s * beat;
-        thigh.rotation.x = 0.41 + s * 0.21 + 0.52 * step + 0.16 * load;
-        shin.rotation.x = -0.8 - 0.32 * load - 0.38 * Math.max(0, step);
+        thigh.rotation.x = 0.41 + s * 0.21 + 0.52 * step + 0.16 * load + 0.35 * airborne;
+        shin.rotation.x = -0.8 - 0.32 * load - 0.38 * Math.max(0, step) - 0.55 * airborne;
         foot.rotation.x = -thigh.rotation.x - shin.rotation.x;
       }
       if (winding) {
         const urgent = cueActive(state);
         warning.visible = core.visible = true;
-        warning.position.set(x, 2.37, z);
+        warning.position.set(x, 2.37 + y, z);
         warning.quaternion.copy(camera.quaternion);
         warning.material.color.set(g.rush ? 0xff3812 : urgent ? 0xffbe1b : 0x00dcff);
         warning.scale.setScalar(0.21 + (0.34 * g.timer) / g.duration);

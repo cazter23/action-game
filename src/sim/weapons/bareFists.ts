@@ -1,9 +1,10 @@
+import type { MeleeWeapon } from "./index";
+
 export const bareFists = {
   slot: "fists",
   name: "Bare Fists",
   range: 6,
   standOff: 1.02,
-  reach: 1.32,
   hold: 14,
   chain: [
     {
@@ -15,8 +16,21 @@ export const bareFists = {
       stop: 4,
       force: 0.72,
       push: 0.12,
+      hitShape: { kind: "capsule", reach: 1.32, radius: 0.44 },
+      reaction: "stagger",
     },
-    { name: "Cross", damage: 13, side: 1, startup: 6, recovery: 10, stop: 5, force: 1, push: 0.2 },
+    {
+      name: "Cross",
+      damage: 13,
+      side: 1,
+      startup: 6,
+      recovery: 10,
+      stop: 5,
+      force: 1,
+      push: 0.2,
+      hitShape: { kind: "capsule", reach: 1.32, radius: 0.44 },
+      reaction: "stagger",
+    },
     {
       name: "Hook",
       damage: 19,
@@ -27,6 +41,8 @@ export const bareFists = {
       stop: 6,
       force: 1.25,
       push: 1.1,
+      hitShape: { kind: "capsule", reach: 1.32, radius: 0.44 },
+      reaction: "stagger",
     },
   ],
   heavy: {
@@ -37,5 +53,9 @@ export const bareFists = {
     stop: 8,
     force: 1.65,
     push: 4.2,
+    hitShape: { kind: "capsule", reach: 1.32, radius: 0.44 },
+    reaction: "knockdown",
+    guardBreak: true,
+    pushTicks: 24,
   },
-} as const;
+} as const satisfies MeleeWeapon;

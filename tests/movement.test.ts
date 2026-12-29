@@ -2,7 +2,14 @@ import { expect, test } from "vitest";
 import { createGame, HZ } from "../src/sim/game";
 import { gameConfig } from "../src/sim/gameConfig";
 import { neutral } from "../src/sim/input";
-import { angleDelta, radius, slide, spawnMotion } from "../src/sim/movement";
+import {
+  angleDelta,
+  capsuleHeight,
+  radius,
+  slide,
+  spawnMotion,
+  stepVertical,
+} from "../src/sim/movement";
 import { dojo } from "../src/sim/stages";
 
 function run(focus = false) {
@@ -71,4 +78,91 @@ test("focus supports strafing, holds at close range, releases beyond 10 m and re
   game.reset();
   expect(game.snapshot()).toEqual(before);
   expect(angleDelta(Math.PI - 0.1, -Math.PI + 0.1)).toBeCloseTo(0.2);
+});
+
+test("stepVertical follows a ballistic arc, clamps on landing, and freezes during hitstop", () => {
+  const { game, body } = run();
+  const dt = 1 / HZ;
+  expect(stepVertical(body, dt)).toBe(true);
+  expect(body.y).toBe(0);
+  expect(body.vy).toBe(0);
+
+  body.vy = 6;
+  const expectedFirstVy = 6 - gameConfig.vertical.gravity * dt;
+  const expectedFirstY = expectedFirstVy * dt;
+  game.step([neutral]);
+  expect(body.vy).toBeCloseTo(expectedFirstVy);
+  expect(body.y).toBeCloseTo(expectedFirstY);
+
+  const frozenY = body.y;
+  const frozenVy = body.vy;
+  game.state.hitstop = 3;
+  game.step([neutral]);
+  game.step([neutral]);
+  game.step([neutral]);
+  expect(body.y).toBe(frozenY);
+  expect(body.vy).toBe(frozenVy);
+
+  for (let i = 0; i < HZ && (body.y > 0 || body.vy > 0); i++) {
+    game.step([neutral]);
+  }
+  expect(body.y).toBe(0);
+  expect(body.vy).toBe(0);
+});
+
+test("slide passes over low interior props when airborne while clamping room perimeter", () => {
+  const room = structuredClone(dojo.rooms[0]);
+  room.props.push({ kind: "parapet", center: [0, 0.5, 0], size: [3, 1, 0.2] });
+  const body = spawnMotion(room);
+  body.y = 1.5;
+  slide(body, room, 0, -4);
+  expect(body.z).toBeCloseTo(room.spawn[1] - 4);
+
+  const edgeX = room.width / 2 - radius;
+  slide(body, room, 30, 0);
+  expect(body.x).toBeCloseTo(edgeX);
+});
+
+test("airborne bodies skip horizontal capsule separation and reset restores y/vy", () => {
+  const game = createGame({ extra: true });
+  const before = game.snapshot();
+  const player = game.state.players[0];
+  if (!player || !game.state.extra) throw new Error("Missing combatants");
+  const target = game.state.dummy;
+  player.motion.x = target.x + 0.2;
+  player.motion.z = target.z;
+  player.motion.y = capsuleHeight + 0.15;
+  player.motion.vy = 2;
+  game.state.extra.x = target.x + 0.2;
+  game.state.extra.z = target.z;
+  game.state.extra.y = capsuleHeight + 0.15;
+  game.state.extra.vy = 2;
+
+  const expectedPlayerX = player.motion.x;
+  const expectedExtraX = game.state.extra.x;
+  game.step([neutral]);
+  expect(player.motion.x).toBeCloseTo(expectedPlayerX);
+  expect(game.state.extra.x).toBeCloseTo(expectedExtraX);
+
+  game.reset();
+  expect(game.state.players[0]?.motion.y).toBe(0);
+  expect(game.state.players[0]?.motion.vy).toBe(0);
+  expect(game.state.extra?.y).toBe(0);
+  expect(game.state.extra?.vy).toBe(0);
+  expect(game.snapshot()).toEqual(before);
+});
+
+test("stepVertical clamps terminal fall speed and grounded punches miss airborne targets", () => {
+  const { game, body } = run();
+  body.y = 10;
+  body.vy = -gameConfig.vertical.maxFallSpeed;
+  expect(stepVertical(body, 1 / HZ)).toBe(false);
+  expect(body.vy).toBe(-gameConfig.vertical.maxFallSpeed);
+
+  game.reset();
+  game.state.dummy.y = 2;
+  game.state.dummy.vy = 4;
+  game.step([{ ...neutral, pressed: ["fists"] }]);
+  for (let i = 0; i < 5; i++) game.step([neutral]);
+  expect(game.state.dummy.hits).toBe(0);
 });

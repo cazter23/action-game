@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
-import type { Impact } from "../src/sim/combat";
-import { createGame } from "../src/sim/game";
+import { applyTargetReaction, collectHits, type Impact } from "../src/sim/combat";
+import { createGame, HZ } from "../src/sim/game";
+import { gameConfig } from "../src/sim/gameConfig";
 import { type ActionInput, neutral } from "../src/sim/input";
+import { verticalHitRange } from "../src/sim/movement";
+import { liveTargets, selectTarget } from "../src/sim/targeting";
 
 const focus: ActionInput = { ...neutral, held: ["focus"] };
 const tap: ActionInput = { ...neutral, pressed: ["fists"] };
@@ -154,4 +157,173 @@ test("heavy freeze preserves buffered actions and emits one swing before impact"
   expect(player?.input.expires.blade).toBe(33);
   for (let i = 0; i < 6; i++) game.step([]);
   expect(player?.input.expires.blade).toBeUndefined();
+});
+
+test("collectHits supports multi-target arc sweeps sorted nearest-first with cone and height limits", () => {
+  const game = createGame({ extra: true });
+  const player = game.state.players[0];
+  const extra = game.state.extra;
+  if (!player || !extra) throw new Error("Missing combatants");
+  const primary = game.state.dummy;
+  const body = player.motion;
+  body.x = 0;
+  body.y = 0;
+  body.z = 0;
+
+  // Both targets inside forward cone (yaw 0 faces -Z); extra is closer than primary.
+  primary.x = 0.4;
+  primary.y = 0;
+  primary.z = -1.9;
+  extra.x = -0.35;
+  extra.y = 0;
+  extra.z = -1.3;
+  const arc = { kind: "arc", reach: 2.3, halfAngle: Math.PI / 3 } as const;
+  expect(collectHits(body, 0, arc, liveTargets(game.state), primary)).toEqual([extra, primary]);
+
+  // Target behind the player or outside cone / reach is excluded.
+  extra.x = 0;
+  extra.z = 1.2;
+  expect(collectHits(body, 0, arc, liveTargets(game.state), primary)).toEqual([primary]);
+
+  extra.x = 2;
+  extra.z = -0.2;
+  expect(collectHits(body, 0, arc, liveTargets(game.state), primary)).toEqual([primary]);
+
+  primary.x = 0;
+  primary.z = -2.5;
+  expect(collectHits(body, 0, arc, liveTargets(game.state), primary)).toEqual([]);
+
+  // Target at or beyond verticalHitRange is excluded.
+  primary.z = -1.5;
+  primary.y = verticalHitRange;
+  expect(collectHits(body, 0, arc, liveTargets(game.state), primary)).toEqual([]);
+
+  // Equal distance prefers primary; point-blank overlap hits cleanly without NaN.
+  primary.x = 0;
+  primary.y = 0;
+  primary.z = -1;
+  extra.x = 0;
+  extra.y = 0;
+  extra.z = -1;
+  expect(collectHits(body, 0, arc, [extra, primary], primary)).toEqual([primary, extra]);
+  primary.z = 0;
+  expect(collectHits(body, 0, arc, [primary], primary)).toEqual([primary]);
+});
+
+test("collectHits with capsule hits only the primary target even if extra overlaps the ray", () => {
+  const game = createGame({ extra: true });
+  const player = game.state.players[0];
+  const extra = game.state.extra;
+  if (!player || !extra) throw new Error("Missing combatants");
+  const primary = game.state.dummy;
+  player.motion.x = 0;
+  player.motion.y = 0;
+  player.motion.z = 0;
+  primary.x = 0;
+  primary.y = 0;
+  primary.z = -1.1;
+  extra.x = 0;
+  extra.y = 0;
+  extra.z = -0.7;
+  const capsule = { kind: "capsule", reach: 1.32, radius: 0.44 } as const;
+  expect(collectHits(player.motion, 0, capsule, liveTargets(game.state), primary)).toEqual([
+    primary,
+  ]);
+  expect(collectHits(player.motion, 0, capsule, [extra], primary)).toEqual([]);
+});
+
+test("selectTarget respects an explicit range override", () => {
+  const game = createGame();
+  const player = game.state.players[0];
+  if (!player) throw new Error("Missing player");
+  player.motion.x = 0;
+  player.motion.z = 5;
+  const forward = { x: 0, z: -1 };
+  expect(selectTarget(game.state, player, false, forward)).toBe("primary");
+  expect(selectTarget(game.state, player, false, forward, 4.5)).toBeNull();
+  player.motion.z = 7.5;
+  expect(selectTarget(game.state, player, false, forward)).toBeNull();
+  expect(selectTarget(game.state, player, false, forward, 8)).toBe("primary");
+});
+
+test("swing and impact events report slot, y, and reaction, and reset restores combat.slot", () => {
+  const swings: Array<{ slot: string; move: string; heavy: boolean }> = [];
+  const impacts: Impact[] = [];
+  const game = createGame({}, (event) => {
+    if (event.type === "swing")
+      swings.push({ slot: event.slot, move: event.move, heavy: event.heavy });
+    if (event.type === "impact") impacts.push(event);
+  });
+  const player = game.state.players[0];
+  if (!player) throw new Error("Missing player");
+  game.step([tap]);
+  for (let i = 0; i < 5; i++) game.step([neutral]);
+  expect(swings[0]).toEqual({ slot: "fists", move: "Jab", heavy: false });
+  expect(impacts[0]).toMatchObject({ slot: "fists", move: "Jab", y: 0, reaction: "stagger" });
+
+  for (let i = 0; i < 40; i++) game.step([neutral]);
+  game.step([{ ...tap, held: hold.held }]);
+  for (let i = 0; i < 17; i++) game.step([hold]);
+  expect(swings[1]).toEqual({ slot: "fists", move: "Breaker", heavy: true });
+  expect(impacts[1]).toMatchObject({ slot: "fists", move: "Breaker", y: 0, reaction: "knockdown" });
+
+  player.combat.slot = "blade";
+  game.reset();
+  expect(game.state.players[0]?.combat.slot).toBe("fists");
+});
+
+test("launch uses juggleGravity during hang-time then full gravity until clean landing", () => {
+  const { game, advance } = drill();
+  const dummy = game.state.dummy;
+  const v = gameConfig.vertical;
+  const dt = 1 / HZ;
+
+  applyTargetReaction(dummy, "launch");
+  expect(dummy.vy).toBe(v.launchVy);
+  expect(dummy.juggleTicks).toBe(v.juggleTicks);
+  expect(dummy.juggleCount).toBe(0);
+  expect(dummy.slammed).toBe(false);
+
+  advance(1);
+  expect(dummy.vy).toBeCloseTo(v.launchVy - v.juggleGravity * dt);
+  expect(dummy.y).toBeGreaterThan(0);
+  expect(dummy.juggleTicks).toBe(v.juggleTicks - 1);
+
+  advance(v.juggleTicks - 1);
+  expect(dummy.juggleTicks).toBe(0);
+  const vyAtEndOfHang = dummy.vy;
+  advance(1);
+  expect(dummy.vy).toBeCloseTo(vyAtEndOfHang - v.gravity * dt);
+
+  for (let i = 0; i < 120 && (dummy.y > 0 || dummy.vy > 0); i++) advance(1);
+  expect(dummy.y).toBe(0);
+  expect(dummy.vy).toBe(0);
+  expect(dummy.juggleTicks).toBe(0);
+  expect(dummy.juggleCount).toBe(0);
+  expect(dummy.slammed).toBe(false);
+});
+
+test("juggle pops diminish while airborne and do nothing to a grounded target", () => {
+  const { game } = drill();
+  const dummy = game.state.dummy;
+  const v = gameConfig.vertical;
+
+  applyTargetReaction(dummy, "juggle");
+  expect(dummy.y).toBe(0);
+  expect(dummy.vy).toBe(0);
+  expect(dummy.juggleCount).toBe(0);
+
+  dummy.y = 1.5;
+  dummy.vy = -1;
+  applyTargetReaction(dummy, "juggle");
+  const firstVy = dummy.vy;
+  expect(firstVy).toBeCloseTo(v.juggleVy);
+  expect(dummy.juggleCount).toBe(1);
+  expect(dummy.juggleTicks).toBe(v.juggleTicks);
+
+  dummy.vy = -1;
+  applyTargetReaction(dummy, "juggle");
+  expect(dummy.vy).toBeLessThan(firstVy);
+  expect(dummy.vy).toBeCloseTo(v.juggleVy * 0.88);
+  expect(dummy.juggleCount).toBe(2);
 });

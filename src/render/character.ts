@@ -67,8 +67,12 @@ export function createCharacter(scene: Scene): CharacterRig {
         0.064 * extend +
         0.006 * breath -
         run * (0.065 + 0.032 * Math.cos(phase * 2));
-      root.position.set(body.x, 0, body.z);
+      root.position.set(body.x, body.y, body.z);
       root.rotation.y = body.yaw;
+      const air = 1 / (1 + Math.max(0, body.y) * 0.35);
+      shadow.position.y = 0.021 - body.y;
+      shadow.scale.set(air, 0.65 * air, 1);
+      shadow.material.opacity = 0.22 * air;
       pelvis.position.set(0, height, shift);
       pelvis.rotation.set(0, pivot, 0);
       torso.rotation.set(
