@@ -173,11 +173,27 @@ Never run the full suite for tiny edits, and **never re-run a suite that already
 - **Keep only 4 lean docs:** `AGENTS.md`, `docs/CONCEPT.md`, `docs/ARCHITECTURE.md` (short module table + combat contracts), and `docs/DECISIONS.md` (one file of 5-line entries for hard-to-reverse choices).
 - **Drop high-churn docs:** No `DEVLOG.md`, no `history.md`, no `folder-structure.md` or `tests.md` ledgers, no `TASKS.md` claim choreography, and no `docs/screens/` in git (temp review screenshots live in gitignored `.review/`).
 
-### 8.5 Engineering Guardrails
-- **Pure `src/sim/`:** Zero `three`, `window`, or `document` imports (enforced by test); fixed 60 Hz deterministic tick; seeded RNG only (no `Math.random()`).
-- **Clean state & memory:** Per-area mutable `*Config.ts` read at use-time; every mutable state resets on restart/pool reuse; action-based input only; no per-frame `THREE` allocations; dispose GPU resources on room/restart.
+### 8.5 Architectural Blueprint & Engineering Guardrails (Lessons from Prior 4 Games)
+- **Pure `src/sim/` (`tac-fps` + `idiotgame`):** Zero `three`, `window`, or `document` imports (enforced by test); plain-object hit volumes; fixed 60 Hz deterministic tick; seeded `createRng(seed)` passed everywhere (zero `Math.random()` in `src/sim/`).
+- **Composable System Loops (`ultra-radical-racing`):** Keep `main.ts` thin (~100 LOC). Split into ordered Node-safe `stepSystems` + browser `frameSystems` over a typed `EventBus<GameEvents>` (strict TS, zero `any`). Lazy-load per-stage art/prop plugins via dynamic `import()`.
+- **Clean State, Config & Teardown (`URR` + `mall-zombies`):**
+  - Per-area mutable `*Config.ts` read at use-time, with `snapshotRuntimeConfig` / `restoreRuntimeConfig` for live dev tuning.
+  - Explicit `resetSteps` / `saveSteps` registry enforced by a test so no system leaks state across restarts.
+  - `disposeScene()` with `userData.appLifetime` tagging to auto-dispose per-stage geometries, materials, textures, and shader uniforms.
+  - Every UI screen/overlay uses an `AbortController` for `addEventListener` so teardown never leaks listeners.
+  - Action-based input only; no per-frame `THREE` allocations.
 - **No god-files:** Keep files under **~600–800 LOC**; split before adding another subsystem.
 - **Lean `.git`:** Compressed audio (`.mp3`/`.ogg`, no multi-MB `.wav`s), small `.glb`s (~100–300 KB), Biome formatting/linting in CI, consistent git identity.
+
+### 8.6 Memory-Safe Execution (16 GB RAM / 20-Thread Machine Guardrails)
+Node/Vitest/Vite default to 19 workers on a 20-thread CPU, which saturates 16 GB RAM + `zram` when IDE/browser are open. Bake these defenses in from Phase 0:
+- **Lightweight headless tests:** Because `src/sim/` imports zero Three.js/WASM, Vitest runs with `pool: 'threads'` and `maxWorkers: 2` locally (`4` in CI).
+- **Hard V8 heap caps & fast incremental builds (`package.json` + `tsconfig.json`):**
+  - `typecheck`: `NODE_OPTIONS=--max-old-space-size=1536 tsc --noEmit` with `"incremental": true` (`.tsbuildinfo` gitignored).
+  - `build`: `NODE_OPTIONS=--max-old-space-size=2048 vite build` (`sourcemap: false` locally).
+  - `test` / `test:full`: `NODE_OPTIONS=--max-old-space-size=1536` + `maxWorkers: 2`.
+- **Machine-wide heavy-job guard (`scripts/guard.mjs`):** Wraps `build`, `test` (>5 files), `test:full`, and `check:*` with `/tmp/action-game-heavy.lock` (PID-alive + stale timeout) so only **one** heavy job runs across all terminals, agents, and worktrees at a time (small 1–4 file targeted test runs skip the lock). Auto-checks `/proc/meminfo` (`MemAvailable` < 2 GiB → throttles to `maxWorkers: 1`) and runs under `nice -n 10` on Linux.
+- **Sequential chaining & zero zombie servers:** `check:fast` / `check:full` chain steps strictly with `&&` (never concurrently). Agents always invoke `npm run ...` scripts and shut down dev/preview servers and headless browsers immediately after checking.
 
 ---
 
