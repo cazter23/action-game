@@ -148,24 +148,51 @@ Inspired by *Sifu* and *DMC* missions (no open world, no bloated skill trees):
 
 ---
 
-## 8. Phased Checklist (Anti-Balloon Plan)
+## 8. Workflow & Agent Standards
 
-- [ ] **Phase 0 — Skeleton & Guardrails:** Strict TS + Vite + Vitest + Biome + GitHub Actions `checks.yml` + pure `src/sim/` import-purity test + URL debug hooks (`?room=`, `?debug`, `?fps`, `?mute`) + `AGENTS.md` (<100 lines) with `@AGENTS.md` shims.
+### 8.1 Agent Entry Point (`AGENTS.md`)
+- Single source of truth: **`AGENTS.md` (strictly ≤100 lines)** with 2-line `@AGENTS.md` pointer shims in `CLAUDE.md` and `GEMINI.md`.
+- Contains only 7 high-signal blocks: Vibe & Core Loop, Commands & Debug URLs (`?room=dojo`, `?mute`, `?debug`, `?fps`, `window.__game`), Architecture Map + 3 Extension Recipes (*Adding a weapon / enemy / room*), Hard Engineering Rules, 3-Lane Verification Table, Git & Worktree Reminders, and Lean Docs Index.
+- Explicitly excludes coordinate dumps, full stat tables, changelogs, and OS workarounds.
+
+### 8.2 Proportional Testing (3-Lane Verification)
+Never run the full suite for tiny edits, and **never re-run a suite that already passed on the same code**:
+- **Lane 1 — Tweak** *(tuning numbers, shader/art tweaks, UI copy, small isolated fix)*: `npm run typecheck` + **only** the 1–2 touched test files. No build, no full suite.
+- **Lane 2 — Feature** *(new weapon, enemy, room, HUD, camera/FX)*: touched tests while iterating; `npm run check:fast` (`typecheck` + Biome + fast tests + `build`) **once at the end**.
+- **Lane 3 — Core Sim** *(combat state machine, hitstop/cancel windows, collision, Attack-Token Director, saves)*: `npm run check:full` (fast checks + slow combat sims) **once at the end**.
+- Test pure `src/sim/` logic & invariants only (cancel windows, input buffering, max simultaneous attackers, weapon data validity, zero-Three.js import purity). Never unit-test feel or rendering — validate feel in the Dojo. GitHub Actions `checks.yml` runs the full safety net on push/PR.
+
+### 8.3 Git Checkpoints & Worktree Policy
+- **Target commit size:** One logical feature/subsystem (~5–20 files) — no micro-commits, no 100-file mega-commits.
+- **Agent Reminder Rules:** Agents never auto-commit or auto-push, but check `git status --short` at the end of a turn and nudge you when:
+  - A playable feature/milestone is finished and verified (*checkpoint ready*), **or**
+  - The working tree hits **≥15 dirty files** or mixes **2+ unrelated features**.
+- **Working Tree vs. Parallel Worktrees:** Default to working directly on `main` when running 1 agent at a time. Spin up a parallel worktree/branch **only** when running 2+ agents simultaneously or doing a risky Lane 3 rewrite. Agents proactively ask before Lane 3/parallel work and remind you to clean up (`git worktree remove` + `git branch -d`) immediately after merging or whenever stale worktrees/merged branches exist.
+
+### 8.4 Minimal Documentation Policy ("Read Little, Write Less")
+- **Keep only 4 lean docs:** `AGENTS.md`, `docs/CONCEPT.md`, `docs/ARCHITECTURE.md` (short module table + combat contracts), and `docs/DECISIONS.md` (one file of 5-line entries for hard-to-reverse choices).
+- **Drop high-churn docs:** No `DEVLOG.md`, no `history.md`, no `folder-structure.md` or `tests.md` ledgers, no `TASKS.md` claim choreography, and no `docs/screens/` in git (temp review screenshots live in gitignored `.review/`).
+
+### 8.5 Engineering Guardrails
+- **Pure `src/sim/`:** Zero `three`, `window`, or `document` imports (enforced by test); fixed 60 Hz deterministic tick; seeded RNG only (no `Math.random()`).
+- **Clean state & memory:** Per-area mutable `*Config.ts` read at use-time; every mutable state resets on restart/pool reuse; action-based input only; no per-frame `THREE` allocations; dispose GPU resources on room/restart.
+- **No god-files:** Keep files under **~600–800 LOC**; split before adding another subsystem.
+- **Lean `.git`:** Compressed audio (`.mp3`/`.ogg`, no multi-MB `.wav`s), small `.glb`s (~100–300 KB), Biome formatting/linting in CI, consistent git identity.
+
+---
+
+## 9. Phased Checklist (Anti-Balloon Plan)
+
+- [ ] **Phase 0 — Skeleton & Guardrails:** Strict TS + Vite + Vitest + Biome + GitHub Actions `checks.yml` + pure `src/sim/` import-purity test + URL debug hooks (`?room=`, `?debug`, `?fps`, `?mute`) + `AGENTS.md` (≤100 lines) with `CLAUDE.md`/`GEMINI.md` `@AGENTS.md` shims.
 - [ ] **Phase 1 — The Dojo & Starter Trio (Feel Gate):** Bare Fists + Katana + Dual Pistols, 1 Dummy + 1 Grunt, Option A 3-button controls, smart gun auto-targeting, stylized blockout rigs, dual-mode soft/hard camera, hitstop, parry, launch/juggle, Flash-Swap. **Hard gate:** *Do not start Phase 2 until this single room feels 10/10 to play for 10 minutes straight.*
 - [ ] **Phase 2 — The Crowd, Flow & Pinball:** All 6 enemy archetypes, Arkham Attack-Token Director, kinematic Crowd Pinball (enemy-bowling, wall-bounce, ring-out), 4-Tier Ink/Flow Escalation (`COLD → OVERPRINT`), Overdrive Finishers, adaptive music layering, toon/ink-outline shader pass.
 - [ ] **Phase 3 — The 3×3 Armory & Blender Hero Pass:** Remaining 6 weapons as data modules, loadout screen, swap in Blender `.glb` protagonist, weapons, and enemy gear.
 - [ ] **Phase 4 — The 4 Raid Stages & 4 Custom Bosses:** Build Stages 1–4 one at a time (each 3–4 rooms + custom boss + hero Blender props), plus Endless Tower mode.
 - [ ] **Phase 5 — Polish & Ship:** Title/scorecard/menus, Dojo onboarding, full gamepad + KBM tuning, audio/VFX pass, Go desktop launcher + GitHub Pages release.
 
-### Engineering Guardrails (Lessons Carried Forward)
-- **Pure `src/sim/`:** Zero `three`, `window`, or `document` imports; fixed 60 Hz deterministic tick; seeded RNG; frame-data & fairness tests.
-- **No god-files:** Split any module approaching ~600–800 LOC before adding another major system.
-- **Checkpoint commits:** Keep commits focused on one playable milestone or subsystem (avoid 100-file mega-commits).
-- **Lean `.git`:** Compressed audio (`.mp3`/`.ogg`, no multi-MB `.wav`s); review screenshots stay in gitignored `.review/`.
-
 ---
 
-## 9. Open Decisions to Lock In Next
+## 10. Open Decisions to Lock In Next
 
 - [ ] **Title, Setting & Premise:** What is the world/city, who is the protagonist, and who are the 4 bosses?
 - [ ] **Loadout Swapping Rule:** Pick 1 Fist + 1 Blade + 1 Gun before entering a stage (recommended — keeps Option A controls ultra-clean), or allow swapping *within* a category mid-stage?
