@@ -166,7 +166,8 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
     }
     if (event.tick === lastImpactTick && !event.kill) return;
     lastImpactTick = event.tick;
-    const power = event.force;
+    // Keep impact peaks in check as visual recoil grows.
+    const power = Math.min(1.55, event.force * 0.83);
     const start = ctx.currentTime;
     if (event.kill) {
       // Deep KO sub-bass drop + crisp lethal comic sting layered over the weapon hit.
@@ -208,11 +209,11 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
       transient(
         ctx,
         noise,
-        slam ? 680 : 3100,
-        slam ? 120 : 1150,
+        slam ? 680 : 1950,
+        slam ? 120 : 540,
         (slam ? 0.28 : 0.12) * power,
         0.002,
-        slam ? 0.16 : 0.065,
+        slam ? 0.16 : 0.095,
       );
       const steel = ctx.createOscillator();
       const tail = ctx.createGain();
@@ -240,12 +241,12 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
       }
       return;
     }
-    const end = start + 0.15 * power;
+    const end = start + 0.19 * power;
     const body = ctx.createOscillator(),
       tail = ctx.createGain();
-    body.frequency.setValueAtTime((event.heavy ? 125 : 185) + (event.tick % 17), start);
-    body.frequency.exponentialRampToValueAtTime(73, start + 0.033);
-    body.frequency.exponentialRampToValueAtTime(event.heavy ? 36 : 52, end);
+    body.frequency.setValueAtTime((event.heavy ? 112 : 150) + (event.tick % 17), start);
+    body.frequency.exponentialRampToValueAtTime(64, start + 0.045);
+    body.frequency.exponentialRampToValueAtTime(event.heavy ? 36 : 46, end);
     tail.gain.setValueAtTime(0.17 * power, start);
     tail.gain.exponentialRampToValueAtTime(0.001, end);
     body.connect(tail).connect(ctx.destination);

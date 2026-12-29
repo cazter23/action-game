@@ -314,3 +314,28 @@ test("mid-air knockdown drops grunt into down on landing, and mid-air stagger cl
   expect(caught.g.phase).toBe("down");
   expect(caught.g.duration).toBe(v.launchDownTicks);
 });
+
+test.each(["parry", "dodge", "hurt"] as const)("combo continuity on %s", (action) => {
+  const { p, windup, press, advance } = duel();
+  windup(1);
+  Object.assign(p.combat.combo, {
+    hits: 1,
+    groundSteps: 1,
+    remaining: 3,
+    lastSlot: "fists",
+    target: "primary",
+  });
+  if (action === "hurt") advance(1);
+  else press(action);
+  expect(p.defense.result).toBe(action === "dodge" ? "perfect" : action);
+  if (action === "hurt") {
+    expect(p.combat.combo).toMatchObject({ hits: 0, remaining: 0, target: null });
+  } else {
+    expect(p.combat.combo.remaining).toBe(gameConfig.combat.chainTicks);
+    advance(18);
+    press("fists");
+    advance(12);
+    expect(p.combat.index).toBe(1);
+    expect(p.combat.combo.hits).toBe(2);
+  }
+});

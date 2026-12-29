@@ -119,7 +119,7 @@ export async function createView(
       const yaw = controller.steer(previous, dx, dy, targetFor(game.state, player().focus));
       const c = Math.cos(yaw),
         s = Math.sin(yaw);
-      return { ...input, x: input.x * c + input.z * s, z: input.z * c - input.x * s };
+      return { ...input, lookYaw: yaw, x: input.x * c + input.z * s, z: input.z * c - input.x * s };
     },
     reset() {
       controller.reset();
@@ -135,6 +135,8 @@ export async function createView(
       if (!dirty && time === lastTime) return;
       lastTime = time;
       const current = player().motion;
+      // Snap the combat pose on impact while the camera keeps easing.
+      const cameraAlpha = alpha;
       if (game.state.hitstop) alpha = 1;
       const target = activeTarget(game.state);
       const x = MathUtils.lerp(previousTarget.x, target.x, alpha),
@@ -171,7 +173,7 @@ export async function createView(
       marker.visible = pose.locked && game.state.grunt?.phase !== "out";
       focusIcon.visible =
         marker.visible && (id === "extra" || game.state.grunt?.phase !== "windup");
-      controller.follow(pose);
+      controller.follow(pose, cameraAlpha);
       impact.draw(camera, game.state.tick);
       trails.draw(pose, game.state.tick);
       grunt.draw(game.state, x, y, z, camera);

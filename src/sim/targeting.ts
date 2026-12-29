@@ -42,6 +42,7 @@ export function selectTarget(
     const target = targetFor(state, id);
     if (!locking && target === state.grunt && state.grunt.phase === "down") continue;
     const gap = distance(state, p, id);
+    if (!locking && !directed && id === p.combat.combo.target && gap <= range) return id;
     const dx = target.x - body.x,
       dz = target.z - body.z;
     const dot =

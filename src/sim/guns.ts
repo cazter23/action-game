@@ -1,3 +1,4 @@
+import { recordHit } from "./combo";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
 import { applyGunHit, type Impact } from "./hits";
@@ -40,8 +41,13 @@ export function spawnGun(capacity: number) {
     aimYaw: 0,
     activeTicks: 0,
     split: false,
-    intent: { x: 0, z: 0 },
   };
+}
+
+export function aimingPistols(player: PlayerState) {
+  const { gun } = player;
+  const { drawnTicks, aimTicks } = gameConfig.gun;
+  return gun.phase !== "idle" || gun.activeTicks > drawnTicks - aimTicks;
 }
 
 export function refillChamber(player: PlayerState, amount: number) {
@@ -64,35 +70,39 @@ export function selectGunTargets(
   maxTargets: number,
 ): Target[] {
   const body = player.motion;
-  const intent = player.gun.intent;
-  const dirLen = Math.hypot(intent.x, intent.z);
-  const directed = dirLen > 0.1;
+  const facing = player.input.current.lookYaw ?? body.yaw;
+  const forwardX = -Math.sin(facing);
+  const forwardZ = -Math.cos(facing);
+  const locked = body.locked ? targetFor(state, player.focus) : null;
   const candidates = liveTargets(state).filter((t) => {
     if (!validGunTarget(state, t)) return false;
-    return Math.hypot(t.x - body.x, t.z - body.z) <= range;
+    const dx = t.x - body.x,
+      dz = t.z - body.z;
+    // An unlocked shot should never turn back toward the retreat direction.
+    if (
+      player.input.current.lookYaw !== undefined &&
+      t !== locked &&
+      dx * forwardX + dz * forwardZ < 0
+    )
+      return false;
+    return Math.hypot(dx, dz) <= range;
   });
   if (!candidates.length) return [];
 
-  const locked = body.locked ? targetFor(state, player.focus) : null;
+  const previous = player.combat.combo.target;
+  const follow = previous ? targetFor(state, previous) : null;
   const scored = candidates.map((target) => {
-    if (target === locked) return { target, score: 1e6 };
     const dx = target.x - body.x;
     const dz = target.z - body.z;
     const gap = Math.hypot(dx, dz);
-    const dot =
-      (directed
-        ? (dx * intent.x + dz * intent.z) / dirLen
-        : -dx * Math.sin(body.yaw) - dz * Math.cos(body.yaw)) / Math.max(gap, 0.001);
+    const dot = (dx * forwardX + dz * forwardZ) / Math.max(gap, 0.001);
     const threat = target === state.grunt && state.grunt.phase === "windup";
+    const priority = target === locked ? 3 : threat ? 2 : target === follow ? 1 : 0;
     const airborne = target.y > 0.1 || target.launched;
-    const score =
-      dot * (directed ? 3.5 : 1) -
-      gap * 0.18 +
-      (threat ? (directed ? 4 : 6) : 0) +
-      (airborne ? 2.5 : 0);
-    return { target, score };
+    const score = dot * 3.5 - gap * 0.18 + (airborne ? 2.5 : 0);
+    return { target, priority, score };
   });
-  scored.sort((a, b) => b.score - a.score);
+  scored.sort((a, b) => b.priority - a.priority || b.score - a.score);
   return scored.slice(0, maxTargets).map((entry) => entry.target);
 }
 
@@ -122,7 +132,7 @@ function fireGun(
   gun.phase = "fire";
   gun.frame = 0;
   gun.cooldown = shot.cooldown;
-  gun.activeTicks = 96;
+  gun.activeTicks = gameConfig.gun.drawnTicks;
   gun.side = gun.side === 1 ? -1 : 1;
 
   const targets = selectGunTargets(state, player, weapon.range, shot.maxTargets);
@@ -131,10 +141,8 @@ function fireGun(
   if (primary) {
     gun.aimYaw = Math.atan2(body.x - primary.x, body.z - primary.z);
   } else {
-    const dirLen = Math.hypot(gun.intent.x, gun.intent.z);
-    gun.aimYaw = dirLen > 0.1 ? Math.atan2(-gun.intent.x, -gun.intent.z) : body.yaw;
+    gun.aimYaw = player.input.current.lookYaw ?? body.yaw;
   }
-  body.yaw = gun.aimYaw;
 
   if (body.y > 0.05 && gun.airShots < weapon.maxAirShots) {
     const hover = shot.hoverVy ?? 1.5;
@@ -204,6 +212,7 @@ function fireGun(
       ...(interrupted ? { interrupt: true } : {}),
     });
   }
+  if (primary) recordHit(state, player, "gun", primary);
 }
 
 export function stepGuns(state: State, emit: (event: ShotEvent | Impact) => void) {
@@ -266,10 +275,18 @@ export function stepGuns(state: State, emit: (event: ShotEvent | Impact) => void
         gun.split = false;
         const preHeld = Math.max(0, (input.heldTicks.gun ?? 1) - 1);
         gun.holdBonus = Math.min(4, Math.max(0, weapon.hold - 3), preHeld);
-        gun.activeTicks = 96;
-        const preview = selectGunTargets(state, player, weapon.range, 1)[0];
-        gun.aimYaw = preview ? Math.atan2(body.x - preview.x, body.z - preview.z) : body.yaw;
+        gun.activeTicks = gameConfig.gun.drawnTicks;
       }
+    }
+
+    // Track with the upper body while the feet keep their travel-independent facing.
+    if (aimingPistols(player)) {
+      const preview = selectGunTargets(state, player, weapon.range, 1)[0];
+      const aim = preview
+        ? Math.atan2(body.x - preview.x, body.z - preview.z)
+        : (input.current.lookYaw ?? body.yaw);
+      if (gun.phase === "charge" && gun.frame === 0) gun.aimYaw = aim;
+      else gun.aimYaw += Math.max(-0.2, Math.min(0.2, angleDelta(gun.aimYaw, aim)));
     }
 
     if (gun.phase === "charge") {
@@ -277,12 +294,6 @@ export function stepGuns(state: State, emit: (event: ShotEvent | Impact) => void
       const chargeFrame = gun.frame + gun.holdBonus;
       if (!input.current.held.includes("gun")) gun.released = true;
       if (!gun.released && chargeFrame >= weapon.hold) gun.heavy = true;
-      const preview = selectGunTargets(state, player, weapon.range, 1)[0];
-      if (preview) {
-        const aim = Math.atan2(body.x - preview.x, body.z - preview.z);
-        gun.aimYaw += Math.max(-0.2, Math.min(0.2, angleDelta(gun.aimYaw, aim)));
-      }
-      body.yaw += angleDelta(body.yaw, gun.aimYaw) / Math.max(1, 3 - gun.frame);
       if (gun.heavy || (gun.released && gun.frame >= weapon.tap.startup)) {
         fireGun(state, player, weapon, gun.heavy, emit);
       }

@@ -1,8 +1,9 @@
+import { resetCombo, spawnCombo } from "./combo";
 import { type DefenseEvent, stepDefense } from "./defense";
 import type { TellEvent } from "./enemies/grunt";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
-import { refillChamber, type ShotEvent } from "./guns";
+import { aimingPistols, refillChamber, type ShotEvent } from "./guns";
 import { applyHits, applyTargetReaction, type BounceEvent, collectHits, type Impact } from "./hits";
 import { consume } from "./input";
 import { angleDelta, move, slide, stepVertical, verticalHitRange } from "./movement";
@@ -55,13 +56,14 @@ export function spawnCombat() {
     slot: "fists" as MeleeSlot,
     frame: 0,
     index: 0,
-    chainLeft: 0,
+    combo: spawnCombo(),
     heavy: false,
     holdBonus: 0,
     released: false,
     swung: false,
     air: false,
     plunge: false,
+    descentStart: 0,
     airHangTicks: 0,
     airChains: 0,
     airHits: 0,
@@ -87,6 +89,21 @@ function activeChain(weapon: MeleeWeapon, air: boolean) {
   return air && weapon.airChain ? weapon.airChain : weapon.chain;
 }
 
+function isAirborne(target: Target) {
+  return target.y > 0 || target.vy > 0;
+}
+
+function resetAirBudget(player: PlayerState) {
+  const c = player.combat;
+  c.airHangTicks = 0;
+  c.airChains = 0;
+  c.airHits = 0;
+  c.airWhiffs = 0;
+  c.airDodges = 0;
+  c.stepTicks = 0;
+  player.gun.airShots = 0;
+}
+
 function begin(
   state: State,
   player: PlayerState,
@@ -98,9 +115,14 @@ function begin(
   const { motion: body, combat: c } = player;
   const current = c.intent;
   const weapon = activeMelee(player, slot);
-  const wasSamePosture = c.air === airborne;
+
   const chain = activeChain(weapon, airborne);
-  c.index = c.chainLeft && c.slot === slot && wasSamePosture ? (c.index + 1) % chain.length : 0;
+  const next = airborne
+    ? c.combo.remaining && c.air && c.slot === slot
+      ? c.index + 1
+      : 0
+    : c.combo.groundSteps;
+  c.index = next % chain.length;
   c.slot = slot;
   c.air = airborne;
   c.plunge = false;
@@ -108,11 +130,11 @@ function begin(
   player.gun.phase = "idle";
   player.gun.activeTicks = 0;
   c.frame = 0;
+  c.descentStart = 0;
   c.hit = c.heavy = c.released = c.swung = false;
   const holdLimit = airborne ? (weapon.airHold ?? weapon.hold) : weapon.hold;
   const preHeld = Math.max(0, (player.input.heldTicks[slot] ?? 1) - 1);
   c.holdBonus = Math.min(4, Math.max(0, holdLimit - 3), preHeld);
-  c.chainLeft = 0;
   const picked = body.locked
     ? player.focus
     : selectTarget(state, player, false, current, weapon.range);
@@ -124,7 +146,10 @@ function begin(
   const directed = Math.hypot(current.x, current.z) > 0.1;
   const intent = directed ? Math.atan2(-current.x, -current.z) : body.yaw;
   const aim = Math.atan2(-x, -z);
-  const acquire = picked !== null && gap <= weapon.range;
+  const acquire =
+    picked !== null &&
+    gap <= (airborne && body.locked && weapon.airZip ? gameConfig.lockRange : weapon.range) &&
+    !(target === state.grunt && state.grunt.phase === "down");
   c.tracking = acquire;
   c.yaw = acquire ? aim : intent;
   c.travel = (chain[c.index] ?? chain[0]).stepForward ?? 0.24;
@@ -156,7 +181,6 @@ function landPlunge(state: State, player: PlayerState, emit: (event: CombatEvent
   const airHeavy = weapon.airHeavy;
   c.plunge = false;
   c.hit = false;
-  c.chainLeft = 0;
   if (!airHeavy) {
     c.phase = "idle";
     c.air = false;
@@ -178,6 +202,7 @@ function landPlunge(state: State, player: PlayerState, emit: (event: CombatEvent
   );
   for (const t of targets) t.dragged = false;
   if (!hits.length) {
+    resetCombo(player);
     for (const t of targets) {
       if (t.y === 0) {
         t.bounced = false;
@@ -203,6 +228,15 @@ function landPlunge(state: State, player: PlayerState, emit: (event: CombatEvent
       t.launched = false;
     }
   }
+}
+
+// Remaining distance on a cubic smoothstep. Taking the ratio between ticks
+// lets a moving destination stay live without accumulating an arrival error.
+function pursuitFraction(frame: number, duration: number) {
+  if (frame >= duration) return 1;
+  const previous = (frame - 1) / duration;
+  const current = frame / duration;
+  return 1 - ((1 - current) / (1 - previous)) ** 2 * ((1 + 2 * current) / (1 + 2 * previous));
 }
 
 function attack(
@@ -237,6 +271,19 @@ function attack(
     c.frame = 0;
     return;
   }
+  if (c.tracking && target === state.grunt && state.grunt.phase === "down") {
+    c.tracking = false;
+    c.travel = 0;
+  }
+  // Wait for release before choosing the ground opener so holds still plunge.
+  if (c.air && c.tracking && c.released && !c.heavy && !c.swung && !isAirborne(target)) {
+    c.air = false;
+    c.index = 0;
+    c.frame = Math.min(c.frame, Math.max(1, weapon.chain[0].startup - 3));
+    // A held button can become a tap late in the windup. Ease from release.
+    c.descentStart = c.frame - 1;
+    body.vy = 0;
+  }
   if (c.air && c.heavy && weapon.airHeavy) {
     body.vy = Math.max(body.vy, 0);
     c.airHangTicks = Math.max(c.airHangTicks, 4);
@@ -253,10 +300,20 @@ function attack(
   }
   const gap = Math.hypot(target.x - body.x, target.z - body.z);
   const remaining = c.tracking ? Math.max(0, gap - weapon.standOff) : c.travel;
-  const frac = prev < 1 ? 1 - ((1 - t) / (1 - prev)) ** 2 : 0;
+  const { maxStep, maxZipStep } = gameConfig.combat;
+  const pursuit = c.tracking && (c.air || body.y > 0);
+  const frac = pursuit
+    ? pursuitFraction(c.frame, light.startup)
+    : prev < 1
+      ? 1 - ((1 - t) / (1 - prev)) ** 2
+      : 0;
+  // Reserve enough travel for long locked zips to reach the same contact frame.
+  const travel = pursuit
+    ? Math.max(remaining * frac, remaining - (light.startup - c.frame) * maxZipStep)
+    : remaining * frac;
   const step =
     prev < 1
-      ? Math.min(remaining * frac, 1.6)
+      ? Math.min(travel, pursuit ? maxZipStep : maxStep)
       : c.tracking && c.heavy && !c.swung
         ? Math.min(remaining, 0.25)
         : 0;
@@ -265,9 +322,17 @@ function attack(
     z = -Math.cos(c.yaw);
   body.yaw += angleDelta(body.yaw, c.yaw) / Math.max(1, 4 - c.frame);
   slide(body, room, x * step, z * step);
-  if (c.air && c.tracking && !c.plunge && (target.y > 0.15 || target.vy > 0)) {
-    const dy = (target.y - body.y) * (prev < 1 ? frac : 0.35);
-    body.y = Math.max(0.12, body.y + Math.max(-0.55, Math.min(0.75, dy)));
+  if (c.tracking && c.air && isAirborne(target)) {
+    // Recompute against the moving target each tick. Arrive level on contact.
+    const follow = prev < 1 ? frac : c.released && !c.heavy ? 1 : 0.35;
+    body.y += (target.y - body.y) * follow;
+  } else if (pursuit && (!c.air || (c.released && !c.heavy))) {
+    const descent = c.descentStart
+      ? pursuitFraction(c.frame - c.descentStart, light.startup - c.descentStart)
+      : frac;
+    body.y *= 1 - descent;
+    body.vy = 0;
+    if (body.y === 0 && !c.air) resetAirBudget(player);
   }
   const move = strike(player);
   const activeFrame = c.heavy ? chargeFrame : c.frame;
@@ -303,7 +368,9 @@ function attack(
     (hit) =>
       !(hit === state.grunt && (state.grunt.phase === "down" || state.grunt.phase === "out")),
   );
-  if (airLight) {
+  if (airLight && body.y === 0) {
+    resetAirBudget(player);
+  } else if (airLight) {
     if (hits.length) {
       c.airHits++;
       if (finishedAirChain) c.airChains++;
@@ -313,9 +380,8 @@ function attack(
     }
   }
   if (hits.length) {
-    c.chainLeft = c.heavy || finishedAirChain ? 0 : gameConfig.combat.chainTicks;
     applyHits(state, player, move, hits, emit, x, z, weapon.feel);
-  }
+  } else resetCombo(player);
   if (
     !c.air &&
     c.heavy &&
@@ -326,7 +392,6 @@ function attack(
   ) {
     body.vy = weapon.pursueVy;
     c.airHangTicks = 14;
-    c.chainLeft = 0;
   }
 }
 
@@ -359,13 +424,7 @@ export function stepPlayerCombat(
     const grounded = stepVertical(body, dt, gravity);
     let landedPlunge = false;
     if (wasAirborne && grounded) {
-      c.airHangTicks = 0;
-      c.airChains = 0;
-      c.airHits = 0;
-      c.airWhiffs = 0;
-      c.airDodges = 0;
-      c.stepTicks = 0;
-      player.gun.airShots = 0;
+      resetAirBudget(player);
       if (c.phase === "plunge") {
         landPlunge(state, player, emit);
         landedPlunge = true;
@@ -373,7 +432,7 @@ export function stepPlayerCombat(
         c.phase = "idle";
         c.air = false;
         c.plunge = false;
-        c.chainLeft = 0;
+        c.combo.groundSteps = 0;
       }
     }
     if (c.stepTicks > 0) c.stepTicks--;
@@ -387,8 +446,14 @@ export function stepPlayerCombat(
     if (player.defense.action === "out") continue;
     updateLock(state, player);
     if (landedPlunge) continue;
+    if (
+      c.combo.remaining &&
+      c.phase !== "startup" &&
+      c.phase !== "plunge" &&
+      --c.combo.remaining === 0
+    )
+      resetCombo(player);
     if (!stepDefense(state, player, room)) {
-      if (c.chainLeft) c.chainLeft--;
       if (c.phase === "recovery" && ++c.frame >= strike(player).recovery) {
         c.phase = "idle";
         if (body.y === 0) c.air = false;
@@ -403,7 +468,7 @@ export function stepPlayerCombat(
       ) {
         body.vy = gameConfig.vertical.jumpVy;
         c.phase = "idle";
-        c.chainLeft = 0;
+        c.combo.groundSteps = 0;
         c.air = false;
         c.plunge = false;
         player.gun.phase = "idle";
@@ -430,7 +495,7 @@ export function stepPlayerCombat(
           c.phase = "idle";
           c.air = false;
           c.plunge = false;
-          c.chainLeft = 0;
+          c.combo.groundSteps = 0;
           c.airHits = 0;
           c.airWhiffs = 0;
           c.airChains = 0;
@@ -457,22 +522,22 @@ export function stepPlayerCombat(
       const canLinkSame =
         c.phase === "recovery" &&
         ((c.hit && !c.heavy && c.frame + strike(player).stop >= gameConfig.combat.linkFromImpact) ||
-          (!c.air && c.heavy && body.y > 0.1));
+          (!c.air && c.heavy && body.y > 0.1) ||
+          launchedGround);
       const canSwitch =
         c.phase === "recovery" &&
         ((!c.heavy && (c.hit || c.frame >= 4)) ||
           (!c.air && c.heavy && body.y > 0.1) ||
           (launchedGround && c.frame >= 1));
-      if (c.phase === "idle" || canLinkSame || canSwitch) {
+      if (player.gun.phase !== "charge" && (c.phase === "idle" || canLinkSame || canSwitch)) {
         const airborne = body.y > 0.1 || body.vy > 0;
         const maxAirHits = player.abilities.has("extraAirCombo") ? 9 : 6;
         const maxAirWhiffs = player.abilities.has("extraAirCombo") ? 2 : 1;
         let chosen: MeleeSlot | null = null;
         let chosenAir = airborne;
-        let newest = -1;
+
         for (const slot of meleeSlots) {
-          const expiry = input.expires[slot];
-          if (expiry === undefined || expiry <= newest) continue;
+          if (input.expires[slot] === undefined) continue;
           if (c.phase === "recovery" && !(slot === c.slot ? canLinkSame : canSwitch)) continue;
           const raw = getActiveWeapon(player, slot);
           if (!isMeleeWeapon(raw)) continue;
@@ -485,9 +550,9 @@ export function stepPlayerCombat(
             if (peekId !== null) {
               const peek = targetFor(state, peekId);
               if (
-                peek.launched &&
-                (peek.y >= gameConfig.vertical.airZipMinY || peek.vy >= 4) &&
-                Math.hypot(peek.x - body.x, peek.z - body.z) <= weapon.range
+                isAirborne(peek) &&
+                Math.hypot(peek.x - body.x, peek.z - body.z) <=
+                  (body.locked ? gameConfig.lockRange : weapon.range)
               ) {
                 slotAir = true;
               }
@@ -501,24 +566,24 @@ export function stepPlayerCombat(
           }
           chosen = slot;
           chosenAir = slotAir;
-          newest = expiry;
+          break;
         }
         if (chosen && consume(input, chosen)) {
-          for (const other of meleeSlots) delete input.expires[other];
           begin(state, player, chosen, chosenAir, maxAirHits, maxAirWhiffs);
         }
       }
       if (c.phase === "idle") {
-        const shooting = player.gun.phase !== "idle" && body.y === 0;
+        // Keep the same stride between shots, including recovery and cooldown.
+        const shooting = body.y === 0 && (aimingPistols(player) || input.expires.gun !== undefined);
         const moveInput = shooting
           ? {
               ...input.current,
+              lookYaw: input.current.lookYaw ?? body.yaw,
               x: input.current.x * gameConfig.gun.strafeScale,
               z: input.current.z * gameConfig.gun.strafeScale,
             }
           : input.current;
         move(body, moveInput, room, dt, targetFor(state, player.focus));
-        if (player.gun.phase === "fire") body.yaw = player.gun.aimYaw;
       } else if (c.phase === "startup") attack(state, player, room, emit);
       else if (c.phase === "plunge") c.frame++;
     }

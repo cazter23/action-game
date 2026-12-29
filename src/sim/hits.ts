@@ -1,8 +1,9 @@
+import { recordHit } from "./combo";
 import { strikeGrunt } from "./enemies/grunt";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
 import { type Motion, verticalHitRange } from "./movement";
-import type { Target } from "./targeting";
+import { type Target, targetFor } from "./targeting";
 import type { GunShot, HitFeel, HitReaction, HitShape, MeleeMove, WeaponSlot } from "./weapons";
 
 export type Impact = {
@@ -204,6 +205,9 @@ export function applyHits(
       dz,
     });
   }
+  const preferred = targetFor(state, c.target);
+  const primary = hits.includes(preferred) ? preferred : hits[0];
+  if (primary) recordHit(state, player, c.slot, primary);
 }
 
 export function applyGunHit(

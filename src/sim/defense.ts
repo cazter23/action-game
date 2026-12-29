@@ -1,3 +1,4 @@
+import { resetCombo } from "./combo";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
 import { consume } from "./input";
@@ -23,6 +24,7 @@ export function spawnDefense() {
     dx: 0,
     dz: 0,
     perfect: false,
+    defended: false,
     result: null as DefenseEvent["result"] | null,
     resultTicks: 0,
   };
@@ -47,9 +49,10 @@ export function enterDefense(
   d.frame = 0;
   d.duration = duration;
   d.perfect = false;
+  d.defended = false;
   p.motion.vx = p.motion.vz = 0;
   p.combat.phase = "idle";
-  p.combat.chainLeft = 0;
+  if (action === "hurt" || action === "down" || action === "out") resetCombo(p);
   p.combat.air = false;
   p.combat.plunge = false;
   p.combat.airHangTicks = 0;
@@ -71,7 +74,10 @@ export function stepDefense(state: State, p: PlayerState, room: RoomDef) {
     )
   )
     d.action = "ready";
-  if (d.action !== "ready" && ++d.frame >= d.duration) d.action = "ready";
+  if (d.action !== "ready" && ++d.frame >= d.duration) {
+    if (!d.defended && (d.action === "parry" || d.action === "dodge")) resetCombo(p);
+    d.action = "ready";
+  }
   if (
     d.action === "ready" &&
     (p.combat.phase === "idle" ||

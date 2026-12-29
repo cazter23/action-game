@@ -11,6 +11,8 @@ export const actions = [
 ] as const;
 export type Action = (typeof actions)[number];
 export type ActionInput = {
+  /** World-space facing, independent of travel. Omit to face movement. */
+  lookYaw?: number;
   x: number;
   z: number;
   held: readonly Action[];
@@ -30,7 +32,7 @@ export function bufferInput(
   duration: number,
   frozen = false,
 ) {
-  buffer.current = { x: input.x, z: input.z, held: [...input.held], pressed: [...input.pressed] };
+  buffer.current = { ...input, held: [...input.held], pressed: [...input.pressed] };
   for (const action of actions) {
     if (input.pressed.includes(action)) {
       if (input.held.includes(action)) buffer.heldTicks[action] = 1;
@@ -48,7 +50,13 @@ export function bufferInput(
   }
   // Focus is a hold. Releasing it also discards any queued target switch.
   if (!input.held.includes("focus")) delete buffer.expires.cycle;
+  // All weapon buttons compete for one pending attack, including during hitstop.
   for (const action of input.pressed) {
+    if (action === "fists" || action === "blade" || action === "gun") {
+      delete buffer.expires.fists;
+      delete buffer.expires.blade;
+      delete buffer.expires.gun;
+    }
     if (action !== "focus" && (action !== "cycle" || input.held.includes("focus")))
       buffer.expires[action] = tick + duration;
   }

@@ -17,10 +17,11 @@ export const gameConfig = {
     enemyStepVy: 8.2,
     enemyStepRange: 2.1,
     bounceVy: 8.4,
-    airZipMinY: 0.6,
   },
   combat: {
     chainTicks: 32,
+    maxStep: 1.6, // metres per tick
+    maxZipStep: 1.85,
     linkFromImpact: 6,
     guardTicks: 180,
     killHitstop: 10,
@@ -34,6 +35,8 @@ export const gameConfig = {
     passiveDelayTicks: 45,
     passiveIntervalTicks: 28,
     strafeScale: 0.65,
+    drawnTicks: 96,
+    aimTicks: 30,
   },
   lockRange: 10,
   duel: {

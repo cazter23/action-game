@@ -100,7 +100,7 @@ test("airborne gun shots suspend both player and launched target up to maxAirSho
   player.motion.x = dummy.x;
   player.motion.z = dummy.z + 1.8;
   game.step([pressHoldBlade]);
-  for (let i = 0; i < 18; i++) game.step([holdBlade]);
+  for (let i = 0; i < 20; i++) game.step([holdBlade]);
   expect(dummy.y).toBeGreaterThan(0);
   expect(player.motion.y).toBeGreaterThan(0);
 
@@ -172,7 +172,7 @@ test("chamber dry-fires at 0, refills on melee hits, Enemy Step, parry/perfect d
   advance(5);
   expect(player.gun.chamber).toBe(gameConfig.gun.meleeRefill);
   // Let Jab hitstop clear before testing Enemy Step.
-  advance(6);
+  advance(game.state.hitstop + 2);
 
   // Enemy Step refills +stepRefill chambers and resets airShots.
   player.gun.airShots = 3;
@@ -230,6 +230,7 @@ test("lethal gun shot triggers kill flag, KO hitstop, and slow-mo; reset restore
 
   expect(g.hp).toBe(0);
   expect(g.phase).toBe("out");
+  expect(player.combat.combo).toEqual(initial.players[0]?.combat.combo);
   expect(hits.at(-1)).toMatchObject({ slot: "gun", feel: "shot", kill: true });
   expect(game.state.hitstop).toBe(gameConfig.combat.killHitstop);
   expect(game.state.slow).toBe(gameConfig.combat.killSlowTicks);
@@ -237,4 +238,111 @@ test("lethal gun shot triggers kill flag, KO hitstop, and slow-mo; reset restore
   game.reset("grunt");
   expect(game.snapshot()).toEqual(initial);
   expect(game.state.players[0]?.gun.chamber).toBe(player.stats.chamberCapacity);
+});
+
+test("steady taps carry ground progression through pistols into a launch, air slash and slam", () => {
+  const { game, player, hits, advance } = setup();
+  const tapBlade: ActionInput = { ...neutral, pressed: ["blade"] };
+  for (const input of [tapFists, tapFists, tapBlade, tapBlade, tapGun, tapGun, tapGun, tapFists]) {
+    game.step([input]);
+    advance(14);
+  }
+  expect(hits.map((h) => h.move)).toEqual([
+    "Jab",
+    "Cross",
+    "Iai Sweep",
+    "Draw Cut",
+    "Snap Shot",
+    "Snap Shot",
+    "Snap Shot",
+    "Cross",
+  ]);
+  expect(player.combat.combo).toMatchObject({ hits: 8, groundSteps: 5, lastSlot: "fists" });
+  game.step([pressHoldBlade]);
+  advance(14, holdBlade);
+  game.step([tapBlade]);
+  advance(14);
+  game.step([pressHoldBlade]);
+  advance(36, holdBlade);
+  expect(hits.slice(8).map((h) => h.move)).toEqual(["Rising Cut", "Air Slash I", "Helm-Breaker"]);
+  expect(player.combat.combo).toMatchObject({ hits: 11, groundSteps: 0 });
+});
+
+test("newest hitstop tap wins across guns and melee, with no delayed attack", () => {
+  for (const gunLast of [true, false]) {
+    const { game, hits, advance } = setup();
+    game.step([tapFists]);
+    advance(5);
+    game.step([gunLast ? tapFists : tapGun]);
+    game.step([gunLast ? tapGun : tapFists]);
+    advance(30);
+    expect(hits.map((h) => h.move)).toEqual(["Jab", gunLast ? "Snap Shot" : "Cross"]);
+  }
+});
+
+test("dry fire neither spends nor refreshes combo progress, which expires and resets", () => {
+  const { game, player, advance } = setup();
+  const initial = game.snapshot();
+  game.step([tapFists]);
+  advance(5);
+  player.gun.chamber = 0;
+  game.step([tapGun]);
+  advance(game.state.hitstop + 2);
+  expect(player.gun.dryTicks).toBeGreaterThan(0);
+  expect(player.combat.combo).toMatchObject({
+    hits: 1,
+    groundSteps: 1,
+    remaining: gameConfig.combat.chainTicks - 2,
+  });
+  advance(gameConfig.combat.chainTicks);
+  expect(player.combat.combo).toEqual(initial.players[0]?.combat.combo);
+  game.step([tapFists]);
+  advance(5);
+  expect(player.combat.combo.hits).toBe(1);
+  game.reset();
+  expect(game.snapshot()).toEqual(initial);
+});
+
+test("backpedaling keeps a steady stride and forward facing through shots and gaps", () => {
+  const { game, player, shots } = setup({ extra: true });
+  const extra = game.state.extra;
+  if (!extra) throw new Error("Missing extra dummy");
+  extra.x = 0;
+  extra.z = 10;
+  const start = player.motion.z;
+  for (let tick = 0; tick < 55; tick++) {
+    game.step([{ ...neutral, lookYaw: 0, z: 1, pressed: tick % 16 === 0 ? ["gun"] : [] }]);
+    expect(player.motion.yaw).toBeCloseTo(0);
+    if (tick > 5)
+      expect(player.motion.vz).toBeCloseTo(gameConfig.movement.speed * gameConfig.gun.strafeScale);
+  }
+  expect(player.motion.z).toBeGreaterThan(start);
+  expect(shots).toHaveLength(4);
+  expect(game.state.dummy.hits).toBe(4);
+  expect(extra.hits).toBe(0);
+});
+
+test("camera turns steer the feet independently of auto-aim and hard lock takes precedence", () => {
+  const { game, player } = setup();
+  const input = { ...neutral, lookYaw: Math.PI / 3, x: 1 };
+  for (let i = 0; i < 8; i++) game.step([{ ...input, pressed: i === 3 ? ["gun"] : [] }]);
+  expect(player.motion.yaw).toBeCloseTo(input.lookYaw);
+  expect(player.gun.aimYaw).not.toBeCloseTo(input.lookYaw);
+  expect(game.state.dummy.hits).toBe(1);
+  for (let i = 0; i < 12; i++) game.step([{ ...input, held: ["focus"] }]);
+  expect(player.motion.locked).toBe(true);
+  expect(player.motion.yaw).toBeCloseTo(
+    Math.atan2(player.motion.x - game.state.dummy.x, player.motion.z - game.state.dummy.z),
+  );
+});
+
+test("free aim fires forward when the only target is behind the camera heading", () => {
+  const { game, player, shots } = setup();
+  game.state.dummy.z = player.motion.z + 2;
+  const backward = { ...neutral, lookYaw: 0, z: 1 };
+  game.step([{ ...backward, pressed: ["gun"] }]);
+  for (let i = 1; i < dualPistols.tap.startup; i++) game.step([backward]);
+  expect(shots[0]?.hit).toBe(false);
+  expect(player.gun.aimYaw).toBeCloseTo(0);
+  expect(player.motion.yaw).toBeCloseTo(0);
 });

@@ -157,13 +157,13 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
       const kill = !!hit.kill;
       const strong = kill || hit.heavy || hit.force >= 1.25;
       const age = tick - hit.tick;
-      const t = age / (kill ? 26 : strong ? 16 : isShot ? 8 : isBlade ? 9 : 11);
+      const t = age / (kill ? 26 : strong ? 18 : isShot ? 9 : isBlade ? 12 : 14);
       if (t >= 1) return;
       const power = hit.force;
       camera.updateMatrix();
       const lateral = hit.dx * camera.matrix.elements[0] + hit.dz * camera.matrix.elements[2];
       const direction = Math.abs(lateral) > 0.18 ? Math.sign(lateral) : hit.side;
-      const kick = power * Math.cos(age * (kill ? 0.45 : 0.71)) * (1 - t) ** (kill ? 2.6 : 4);
+      const kick = power * Math.cos(age * (kill ? 0.45 : 0.54)) * (1 - t) ** (kill ? 2.6 : 4);
       if (kill) {
         camera.translateZ(-0.28 * (1 - t) ** 1.8);
       }
@@ -215,6 +215,7 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
     flash(tick: number) {
       return (
         !!hit &&
+        hit.slot !== "fists" &&
         !hit.kill &&
         (hit.brokeGuard ||
           (hit.heavy && (hit.reaction === "knockdown" || hit.reaction === "slam"))) &&

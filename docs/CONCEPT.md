@@ -23,18 +23,24 @@ You carry **1 Fist + 1 Blade + 1 Gun** (a 3-slot loadout — **tentatively selec
 ## 2. Core Gameplay Systems
 
 ### 2.1 Controls & Offense Flow *(Option A — Dedicated Button per Category)*
+- **Effortless style** — Basic taps should produce satisfying sequences at a comfortable rhythm.
+- **Expressive freedom** — Improvise across weapons. Ground light hits share progression, pistol hits extend it, and aerial chains retain their own finishers.
+- **Optional mastery** — Precise timing enhances attacks. Ordinary switches already work on hit without a timing challenge.
+
 No stance-swapping key to track in a 10-enemy brawl — every weapon category is one press away:
 
 - **Fists** *(Gamepad `X` / KBM `LMB`)*: **Tap** = fast freeflow combo · **Hold** = heavy guard-break / knockback blow.
 - **Blade** *(Gamepad `Y` / KBM `RMB`)*: **Tap** = wide crowd sweep · **Hold** = upward **Launcher** (keep holding to rise into an Air Rave) · **Air** = **Helm-Breaker** slam.
-- **Guns** *(Gamepad `RT` / KBM `Q` or `E` or `Mouse4`)*: **Tap** = smart auto-targeted snap-shot (locks onto current target or nearest enemy winding up an attack) · **Hold** = weapon-specific burst / Gun-Kata move.
-- **Parry / Counter** *(Gamepad `LB` / KBM `F` or `Space`)*
+- **Guns** *(Gamepad `RT` / KBM `Q` or `Mouse4`)*: **Tap** = smart auto-targeted snap-shot (locks onto current target or nearest enemy winding up an attack) · **Hold** = weapon-specific burst / Gun-Kata move.
+- **Parry / Counter** *(Gamepad `LB` / KBM `F`)*
 - **Dodge / Vault** *(Gamepad `A` / KBM `Shift`)*
-- **Overdrive Finisher** *(Gamepad `LB+RB` or `B` / KBM `R`)*
+- **Jump / Enemy Step** *(Gamepad `RB` / KBM `Space`)*
+- **Hold focus** *(Gamepad `R3` / KBM `E`)*
+- **Overdrive Finisher (Phase 2)** *(Gamepad `B` / KBM `R`)*
 
-**Directional Magnet-Lunge:** Pressing Fists or Blade while holding a direction smoothly zips you across a 4–6 m gap into the enemy in that direction, keeping crowd flow effortless.
+**Directional Magnet-Lunge:** Pressing Fists or Blade while holding a direction closes the gap in that direction within weapon range (6 m for Bare Fists, 3.8 m for Katana), keeping crowd flow effortless.
 
-**Flash-Swap (Switch-Cancel):** Pressing a *different* weapon button during the **hitstop freeze-frame** (50–80 ms on impact) cancels recovery directly into a cross-weapon transition move:
+**Enhanced Flash-Swap (Phase 1E):** Pressing a *different* weapon button during the **hitstop freeze-frame** (50–80 ms on impact) cancels recovery directly into a cross-weapon transition move:
 - **Fists → Blade:** Instant rising launch slash.
 - **Blade → Guns:** Acrobatic backflip + air-suspend volley.
 - **Guns → Fists:** Rocket zip-punch straight into whoever you just shot.
@@ -220,6 +226,12 @@ Build the **~15-line TypeScript seams** on Day 1 — **not** the features themse
 
 - [x] **Phase 0 — Skeleton & Guardrails:** Strict TS + Vite + Vitest + Biome + GitHub Actions `checks.yml` + pure `src/sim/` import-purity test + URL debug hooks (`?room=`, `?debug`, `?fps`, `?mute`) + `AGENTS.md` (≤100 lines) with `CLAUDE.md`/`GEMINI.md` `@AGENTS.md` shims.
 - [ ] **Phase 1 — The Dojo & Starter Trio (Feel Gate):** Bare Fists + Katana + Dual Pistols, 1 Dummy + 1 Grunt, Option A 3-button controls, smart gun auto-targeting, stylized blockout rigs, dual-mode soft/hard camera, hitstop, parry, launch/juggle, Flash-Swap. **Hard gate:** *Do not start Phase 2 until this single room feels 10/10 to play for 10 minutes straight.*
+  - [x] **1A** — Movement, camera and foundational combat.
+  - [x] **1B** — Starter trio, aerial combat and defense.
+  - [ ] **1C** — Free-flowing combos. Try punch ×2 → slash ×2 → pistol ×3 → punch → launcher → air slash → slam on the Dummy without memorizing timing.
+  - [ ] **1D** — Impact, contextual knockouts and cinematic feedback.
+  - [ ] **1E** — Enhanced Flash-Swaps and advanced techniques.
+  - [ ] **1F** — Balance and ten-minute Dojo feel evaluation before Phase 2.
 - [ ] **Phase 2 — The Crowd, Flow & Pinball:** All 6 enemy archetypes, Arkham Attack-Token Director, kinematic Crowd Pinball (enemy-bowling, wall-bounce, ring-out), 4-Tier Ink/Flow Escalation (`COLD → OVERPRINT`), Overdrive Finishers, adaptive music layering, toon/ink-outline shader pass.
 - [ ] **Phase 3 — The 3×3 Armory & Blender Hero Pass:** Remaining 6 weapons as data modules, loadout screen, swap in Blender `.glb` protagonist, weapons, and enemy gear.
 - [ ] **Phase 4 — The 4 Raid Stages & 4 Custom Bosses:** Build Stages 1–4 one at a time (each 3–4 rooms + custom boss + hero Blender props), plus Endless Tower mode.

@@ -160,9 +160,12 @@ test("stepVertical clamps terminal fall speed and grounded punches miss airborne
   expect(body.vy).toBe(-gameConfig.vertical.maxFallSpeed);
 
   game.reset();
+  // Commit a ground jab before the target rises. An already airborne target
+  // would select a pursuit attack instead of testing vertical separation.
+  game.step([{ ...neutral, pressed: ["fists"] }]);
+  expect(game.state.players[0]?.combat.air).toBe(false);
   game.state.dummy.y = 2;
   game.state.dummy.vy = 4;
-  game.step([{ ...neutral, pressed: ["fists"] }]);
   for (let i = 0; i < 5; i++) game.step([neutral]);
   expect(game.state.dummy.hits).toBe(0);
 });

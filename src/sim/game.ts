@@ -95,10 +95,6 @@ const bufferInputs: System = (state, inputs, emit) => {
       player.combat.intent.x = input.x;
       player.combat.intent.z = input.z;
     }
-    if (input.pressed.includes("gun")) {
-      player.gun.intent.x = input.x;
-      player.gun.intent.z = input.z;
-    }
     // Unlock even on ticks where hitstop or Slip-Time pauses combat.
     if (!input.held.includes("focus")) player.motion.locked = false;
     bufferInput(player.input, input, state.tick, gameConfig.bufferTicks, frozen(state));

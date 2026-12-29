@@ -1,3 +1,4 @@
+import { refreshCombo } from "../combo";
 import type { DefenseEvent } from "../defense";
 import { enterDefense, parryGrade } from "../defense";
 import { attackTarget } from "../director";
@@ -119,6 +120,8 @@ function resolve(state: State, p: PlayerState, g: ReturnType<typeof spawnGrunt>,
     Math.abs(body.y - g.y) < verticalHitRange;
   const event = { type: "defense", tick: state.tick, x: body.x, z: body.z } as const;
   function feedback(result: DefenseEvent["result"], reach = 0) {
+    d.defended = result === "perfect" || result === "parry" || result === "deflect";
+    if (d.defended) refreshCombo(p);
     d.result = result;
     d.resultTicks = 24;
     emit({ ...event, result, x: body.x - reach * g.aimX, z: body.z - reach * g.aimZ });

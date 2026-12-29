@@ -50,7 +50,7 @@ test("3-hit Katana wide sweep chains Draw Cut -> Cross Cut -> Iai Sweep and clea
   player.motion.x = 0;
   player.motion.z = 1.6;
 
-  // Hit 1: Draw Cut (startup 7, stop 2)
+  // Hit 1: Draw Cut
   game.step([tapBlade]);
   advance(6);
   expect(hits.filter((h) => h.move === "Draw Cut")).toHaveLength(2);
@@ -59,7 +59,7 @@ test("3-hit Katana wide sweep chains Draw Cut -> Cross Cut -> Iai Sweep and clea
   expect(swings[0]).toMatchObject({ slot: "blade", move: "Draw Cut", heavy: false, air: false });
   expect(hits[0]).toMatchObject({ slot: "blade", move: "Draw Cut", reaction: "stagger" });
 
-  // Buffer Hit 2 during hitstop -> Cross Cut (startup 7, stop 2)
+  // Buffer hit 2 during hitstop.
   game.step([tapBlade]);
   advance(13);
   expect(hits.filter((h) => h.move === "Cross Cut")).toHaveLength(2);
@@ -69,7 +69,7 @@ test("3-hit Katana wide sweep chains Draw Cut -> Cross Cut -> Iai Sweep and clea
   // Move extra behind the player to verify Hit 3 (Iai Sweep) is a full 360-degree cleave.
   extra.x = player.motion.x;
   extra.z = player.motion.z + 2.2;
-  // Buffer Hit 3 during hitstop -> Iai Sweep (startup 9, stop 5)
+  // Buffer the full sweep during hitstop.
   game.step([tapBlade]);
   advance(16);
   expect(hits.filter((h) => h.move === "Iai Sweep")).toHaveLength(2);
@@ -99,44 +99,44 @@ test("Katana has shorter lunge, wider mid-range reach, and forward slash glide v
   expect(player.motion.z).toBeCloseTo(katana.standOff, 2);
 });
 
-test("switching between Fists and Katana resets chain index cleanly", () => {
+test("switching between Fists and Katana advances the shared grounded chain", () => {
   const { game, hits, advance } = setup();
-  // Jab (fists[0]) -> link into blade -> Draw Cut (katana[0])
+  // Jab (fists[0]) -> link into blade -> Cross Cut (katana[1])
   game.step([tapFists]);
   advance(5);
   expect(hits.at(-1)).toMatchObject({ slot: "fists", move: "Jab" });
 
   game.step([tapBlade]);
   advance(13);
-  expect(hits.at(-1)).toMatchObject({ slot: "blade", move: "Draw Cut" });
+  expect(hits.at(-1)).toMatchObject({ slot: "blade", move: "Cross Cut" });
 
-  // Link back into fists -> Jab (fists[0])
+  // Link back into fists -> Hook (fists[2])
   game.step([tapFists]);
-  advance(12);
-  expect(hits.at(-1)).toMatchObject({ slot: "fists", move: "Jab" });
+  advance(game.state.hitstop + bareFists.chain[2].startup);
+  expect(hits.at(-1)).toMatchObject({ slot: "fists", move: "Hook" });
 });
 
 test("clicking Blade after mashing Fists supersedes the older Fists buffer and cancels whiff recovery", () => {
   const { game, player, hits, swings, advance } = setup();
-  // Land a Jab (startup 6, stop 4), mash Fists during hitstop, then press Blade 1 tick later.
+  // Mash Fists during Jab hitstop, then press Blade 1 tick later.
   game.step([tapFists]);
   advance(5);
   expect(hits.at(-1)).toMatchObject({ slot: "fists", move: "Jab" });
-  expect(game.state.hitstop).toBe(4);
+  expect(game.state.hitstop).toBe(bareFists.chain[0].stop);
 
   game.step([tapFists]); // older mashed punch press in hitstop
   game.step([tapBlade]); // newer intentional sword press in hitstop
-  advance(10); // exit remaining hitstop + Draw Cut startup (7)
-  expect(hits.at(-1)).toMatchObject({ slot: "blade", move: "Draw Cut" });
-  expect(swings.map((s) => s.move)).toEqual(["Jab", "Draw Cut"]);
+  advance(game.state.hitstop + katana.chain[1].startup);
+  expect(hits.at(-1)).toMatchObject({ slot: "blade", move: "Cross Cut" });
+  expect(swings.map((s) => s.move)).toEqual(["Jab", "Cross Cut"]);
   // Stale Fists press must have been cleared so no ghost punch fires afterward.
   advance(18);
-  expect(swings.map((s) => s.move)).toEqual(["Jab", "Draw Cut"]);
+  expect(swings.map((s) => s.move)).toEqual(["Jab", "Cross Cut"]);
 
   // Whiff a punch out of range, then click Blade during whiff recovery -> switches instead of dropping.
   player.motion.z = 8;
   game.step([tapFists]);
-  advance(6); // Jab finishes startup and enters whiff recovery
+  advance(7); // Hook finishes startup and enters whiff recovery
   expect(player.combat.phase).toBe("recovery");
   expect(player.combat.hit).toBe(false);
   game.step([tapBlade]);
@@ -183,8 +183,8 @@ test("Hold-to-Launch: keeping Blade held through active frame triggers Rising Pu
   expect(player.motion.vy).toBeCloseTo(katana.pursueVy);
   expect(game.state.dummy.vy).toBeCloseTo(katana.heavy.liftVy);
 
-  // Advance past 5-tick hitstop + 4 ticks of flight: both rise together.
-  advance(9, holdBlade);
+  // Advance through hitstop and four ticks of flight.
+  advance(katana.heavy.stop + 4, holdBlade);
   expect(player.motion.y).toBeGreaterThan(0.5);
   expect(game.state.dummy.y).toBeGreaterThan(0.5);
   // Still holding the original press does not auto-fire an air slash.
@@ -193,16 +193,16 @@ test("Hold-to-Launch: keeping Blade held through active frame triggers Rising Pu
 
 test("holding Blade during hitstop carries pre-hold charge into Rising Cut mid-combo", () => {
   const { game, player, hits, advance } = setup();
-  // Land a Jab (startup 6, hitstop 4).
+  // Land a Jab.
   game.step([tapFists]);
   advance(5);
   expect(hits[0]).toMatchObject({ slot: "fists", move: "Jab" });
-  expect(game.state.hitstop).toBe(4);
+  expect(game.state.hitstop).toBe(bareFists.chain[0].stop);
 
   // Press & hold Blade at start of Jab hitstop: 4 ticks of pre-hold carry into Rising Cut.
   game.step([pressHoldBlade]);
-  advance(3, holdBlade); // remaining 3 ticks of hitstop -> 4 ticks held before begin()
-  advance(4, holdBlade); // begin() + 4 ticks = 8 ticks total hold -> Rising Cut commits!
+  advance(game.state.hitstop, holdBlade); // Pre-hold credit caps at four ticks.
+  advance(4, holdBlade); // Four playable ticks plus credit commit Rising Cut.
   expect(player.combat.heavy).toBe(true);
   expect(player.combat.holdBonus).toBe(4);
   advance(5, holdBlade); // active at frame 9 (9 + 4 === 13) with Rising Pursuit!
@@ -221,11 +221,11 @@ test("3-hit Air Rave chains with hover gravity, juggles Hits 1-2, knocks down Hi
   // Launch + Rising Pursuit
   game.step([pressHoldBlade]);
   advance(12, holdBlade);
-  advance(7, neutral); // exit 5-tick hitstop + 2 ticks airborne
+  advance(katana.heavy.stop + 2, neutral);
   expect(player.motion.y).toBeGreaterThan(0);
   expect(dummy.y).toBeGreaterThan(0);
 
-  // Air Slash I (startup 6, stop 2)
+  // Air Slash I
   game.step([tapBlade]);
   expect(player.combat.air).toBe(true);
   expect(player.combat.airHangTicks).toBe(katana.airChain[0].playerHangTicks);
@@ -243,7 +243,7 @@ test("3-hit Air Rave chains with hover gravity, juggles Hits 1-2, knocks down Hi
   expect(dummy.y).toBeGreaterThan(0);
   expect(dummy.juggleCount).toBe(1);
 
-  // Air Slash II (startup 6, stop 3)
+  // Air Slash II
   game.step([tapBlade]);
   advance(12);
   expect(hits.at(-1)).toMatchObject({
@@ -254,7 +254,7 @@ test("3-hit Air Rave chains with hover gravity, juggles Hits 1-2, knocks down Hi
   expect(dummy.y).toBeGreaterThan(0);
   expect(dummy.juggleCount).toBe(2);
 
-  // Air Finisher (startup 8, stop 5)
+  // Air Finisher
   game.step([tapBlade]);
   advance(14);
   expect(hits.at(-1)).toMatchObject({
@@ -358,7 +358,7 @@ test("Helm-Breaker commits at airHold (11), plunges, hits 360-degree radial targ
   expect(dummy.guardDown).toBe(gameConfig.combat.guardTicks);
   expect(extra.guardDown).toBe(gameConfig.combat.guardTicks);
 
-  // Landing recovery finishes after hitstop (8) + landingRecovery (15) ticks.
+  // Landing recovery finishes after hitstop and landingRecovery.
   advance(katana.airHeavy.stop + katana.airHeavy.landingRecovery - 1);
   expect(player.combat.phase).toBe("recovery");
   advance(1);
@@ -427,8 +427,8 @@ test("manual jump launches, blocks empty-air double-jump, cancels ground recover
 
   // Ground recovery jump-cancel (frame >= 3)
   game.step([tapFists]);
-  advance(5); // hit on tick 6 -> hitstop 4
-  advance(6); // exit 4-tick hitstop + 2 ticks of recovery
+  advance(5);
+  advance(game.state.hitstop + 2);
   expect(player.combat.phase).toBe("recovery");
   game.step([tapJump]); // frame becomes 3 -> jump cancels recovery!
   expect(player.motion.vy).toBe(gameConfig.vertical.jumpVy);
@@ -492,7 +492,7 @@ test("reset and snapshot restore cleanly from mid-Air Rave and mid-Helm-Breaker 
   // Mid-Air Rave state
   game.step([pressHoldBlade]);
   advance(12, holdBlade);
-  advance(7);
+  advance(katana.heavy.stop + 2);
   game.step([tapBlade]);
   advance(3);
   expect(player.combat.air).toBe(true);
@@ -572,11 +572,11 @@ test("Spider-Man ground-to-air Auto-Zip chases a grounded launch and weaves Air 
 
   // Chain Air Knee (fists) -> switch mid-air into Air Slash I -> Air Slash II (katana)!
   game.step([tapFists]);
-  advance(10);
+  advance(game.state.hitstop + bareFists.airChain[1].startup);
   expect(hits.at(-1)).toMatchObject({ slot: "fists", move: "Air Knee", reaction: "juggle" });
 
   game.step([tapBlade]);
-  advance(11);
+  advance(game.state.hitstop + katana.airChain[0].startup);
   expect(hits.at(-1)).toMatchObject({ slot: "blade", move: "Air Slash I", reaction: "juggle" });
 
   game.step([tapBlade]);
@@ -591,7 +591,7 @@ test("DMC Enemy Step kicks off an airborne target, cancels recovery, and resets 
   // Launch & pursue
   game.step([pressHoldBlade]);
   advance(12, holdBlade);
-  advance(7, neutral);
+  advance(katana.heavy.stop + 2, neutral);
 
   // Spend air-dodge and push airHits to the cap (6) while right beside the airborne dummy.
   player.combat.airHits = 6;
@@ -677,10 +677,10 @@ test("events carry semantic feel and trail tags for fists and katana", () => {
   expect(swings.at(-1)).toMatchObject({
     slot: "blade",
     feel: "blade",
-    trail: "slash",
-    move: "Draw Cut",
+    trail: "slashBack",
+    move: "Cross Cut",
   });
-  expect(hits.at(-1)).toMatchObject({ slot: "blade", feel: "blade", move: "Draw Cut" });
+  expect(hits.at(-1)).toMatchObject({ slot: "blade", feel: "blade", move: "Cross Cut" });
 
   // Heavy launch carries blade feel and launch trail.
   advance(20);

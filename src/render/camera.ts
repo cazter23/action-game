@@ -11,10 +11,12 @@ export function createCameraController(room: RoomDef) {
   let pullback = 0,
     offset = 0,
     extraDistance = 0,
+    liftTarget = 0,
+    previousLift = 0,
     liftY = 0;
   function reset() {
     manualTicks = 0;
-    pullback = offset = extraDistance = liftY = 0;
+    pullback = offset = extraDistance = liftTarget = previousLift = liftY = 0;
     // Open at a three-quarter angle so the fighter doesn't hide the target.
     yaw = 0.68;
     pitch = 0.24;
@@ -26,7 +28,10 @@ export function createCameraController(room: RoomDef) {
     reset,
     steer(body: Motion, dx: number, dy: number, target: Motion) {
       pullback += 0.12 * (Math.min(0.46, Math.hypot(body.vx, body.vz) * 0.072) - pullback);
-      liftY += 0.16 * (Math.max(0, body.y) * 0.85 - liftY);
+      // Ease changes in vertical speed without overshooting a landing.
+      previousLift = liftY;
+      liftTarget += 0.3 * (Math.max(0, body.y) * 0.85 - liftTarget);
+      liftY += 0.3 * (liftTarget - liftY);
       pitch = MathUtils.clamp(pitch + dy, -0.52, 1.53);
       yaw -= dx;
       if (dx || dy) manualTicks = 90;
@@ -62,7 +67,7 @@ export function createCameraController(room: RoomDef) {
     zoom(delta: number) {
       distance = MathUtils.clamp(distance + delta, 3.15, 7.4);
     },
-    follow(body: Motion) {
+    follow(body: Motion, alpha: number) {
       const ux = Math.sin(yaw),
         uz = Math.cos(yaw);
       const desired = distance + pullback + extraDistance;
@@ -80,7 +85,9 @@ export function createCameraController(room: RoomDef) {
         (xClearance - Math.sign(ux) * focusX) / (Math.abs(ux) || 0.001),
         (zClearance - Math.sign(uz) * focusZ) / (Math.abs(uz) || 0.001),
       );
-      const targetY = MathUtils.lerp(Math.min(1.48, 0.59 + radius * 0.178), 1, low) + liftY;
+      const targetY =
+        MathUtils.lerp(Math.min(1.48, 0.59 + radius * 0.178), 1, low) +
+        MathUtils.lerp(previousLift, liftY, alpha);
       const lift = Math.sqrt(
         Math.max(0, Math.min(boom * Math.cos(elevation), 3.9) ** 2 - radius ** 2),
       );

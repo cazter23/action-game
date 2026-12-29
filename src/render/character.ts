@@ -1,6 +1,7 @@
 import { CircleGeometry, MathUtils, Mesh, MeshBasicMaterial, type Scene } from "three";
 import { strike } from "../sim/combat";
 import type { PlayerState } from "../sim/game";
+import { aimingPistols } from "../sim/guns";
 import { angleDelta, type Motion } from "../sim/movement";
 import { makeRogue } from "./rogue";
 
@@ -34,11 +35,11 @@ export function createCharacter(scene: Scene): CharacterRig {
       if (time < lastTime) drawnUntil = -1;
       lastTime = time;
       if (c.slot !== "blade") drawnUntil = -1;
-      else if (c.phase !== "idle" || c.chainLeft > 0) drawnUntil = time + 2.4;
+      else if (c.phase !== "idle" || c.combo.remaining > 0) drawnUntil = time + 2.4;
       const isBlade = c.slot === "blade" && c.phase !== "idle";
       const gun = player.gun;
       const drawn = c.slot === "blade" && time <= drawnUntil && gun.activeTicks === 0;
-      const isGun = c.phase === "idle" && gun.phase !== "idle";
+      const isGun = c.phase === "idle" && aimingPistols(player);
       const gunDrawn = !drawn && !isBlade && c.phase === "idle" && gun.activeTicks > 0;
       if (blade) blade.visible = drawn;
       if (sheathedHilt) sheathedHilt.visible = !drawn;
@@ -155,9 +156,14 @@ export function createCharacter(scene: Scene): CharacterRig {
       torso.rotation.z -= side * (0.17 * load - 0.11 * extend);
       const gunFire = isGun && gun.phase === "fire";
       const gunRecoil = gunFire ? Math.max(0, 1 - gun.frame / (gun.heavy ? 8 : 5)) : 0;
-      const gunAimDelta = isGun ? angleDelta(body.yaw, gun.aimYaw) : 0;
+      const gunAimDelta = isGun
+        ? MathUtils.clamp(angleDelta(body.yaw, gun.aimYaw), -Math.PI / 2, Math.PI / 2)
+        : 0;
       if (isGun) {
-        torso.rotation.y += gunAimDelta * 0.65 + (gun.heavy ? 0 : -gun.side * 0.16 * gunRecoil);
+        torso.rotation.y =
+          torso.rotation.y * 0.2 +
+          gunAimDelta * 0.65 +
+          (gun.heavy ? 0 : -gun.side * 0.16 * gunRecoil);
         torso.rotation.x -= gunRecoil * (gun.heavy ? 0.18 : 0.08);
       }
       head.rotation.set(
@@ -235,6 +241,7 @@ export function createCharacter(scene: Scene): CharacterRig {
           -0.16 - 0.18 * s * (1 - blend) - 0.26 * run - 0.81 * stride * forward + breath * 0.024,
           0,
           s * (0.23 + 0.1 * run + 0.18 * airBlend),
+          isGun ? "YXZ" : "XYZ",
         );
         elbow.rotation.x = 0.97 + 0.43 * run - 0.105 * s;
 
@@ -315,7 +322,7 @@ export function createCharacter(scene: Scene): CharacterRig {
           } else if (shootingArm) {
             arm.rotation.x = 1.56 + gunRecoil * (gun.heavy ? 0.36 : 0.24);
             arm.rotation.z = s * (gun.split ? 0.44 : gun.heavy ? 0.14 : 0.06);
-            arm.rotation.y = gunAimDelta * 0.25;
+            arm.rotation.y = gunAimDelta * 0.35;
             elbow.rotation.x = 0.08 + gunRecoil * 0.18;
           } else {
             arm.rotation.x = 0.85;
