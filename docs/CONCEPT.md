@@ -86,7 +86,7 @@ Instead of a `D → SSS` letter ladder, combat variety drives a **Combo Multipli
 
 ## 4. Game Structure — Tight Linear Raid Stages (Model A)
 
-Inspired by *Sifu* and *DMC* missions (no open world, no bloated skill trees):
+Inspired by *Sifu* and *DMC* missions (no open world; v1.0 focuses on tight weapon unlocks, with clean Day-1 seams for optional RPG-lite / move-tree progression later):
 
 - **Training Dojo (Day 1):** Instant-access combat lab with dummies, enemy spawners, and live frame/Flow feedback.
 - **4 Handcrafted Linear Raid Stages (v1.0 Cap):**
@@ -201,7 +201,22 @@ Node/Vitest/Vite default to 19 workers on a 20-thread CPU, which saturates 16 GB
 
 ---
 
-## 9. Phased Checklist (Anti-Balloon Plan)
+## 9. Day-1 Extensibility Seams (Bolt-On Readiness)
+
+Build the **~15-line TypeScript seams** on Day 1 — **not** the features themselves — so high-probability future bolt-ons drop in without refactoring core combat:
+
+1. **Additional Weapons & Mid-Stage Quick-Swap:** Loadout is array-backed (`{ fists: WeaponId[], blade: WeaponId[], gun: WeaponId[], active: { fists: 0, blade: 0, gun: 0 } }`, length 1 initially) over a data-driven `WEAPONS` registry. Combat reads `getActiveWeapon(player, slot)`, never `if (weapon === 'dagger')`.
+2. **Skill Tree / RPG-Lite / Move Unlocks:** Introduce a single pure-sim `resolvePlayerBuild(baseStats, loadout, skills, modifiers)` producing `player.stats` (tunables like parry window, gun heat cap, overdrive rate) and `player.abilities: ReadonlySet<AbilityId>` (e.g. double-dodge, extra air combo, Flash-Swap shockwave). Combat systems read `player.stats` and `player.abilities`, never raw save/progression files.
+3. **Challenges & Meta Progression (`src/meta/`):** Decoupled from `src/sim/`. Tracks permanent unlocks, currencies, challenge definitions (e.g., *"Parry 10 attacks in one room"*, *"Clear Stage 2 at OVERPRINT"*), and versioned `ProfileSave` by subscribing to typed `SimEvent`s and end-of-run `RunSummary` records.
+4. **Cosmetics, Skins & Ink Palettes:** 100% outside `src/sim/`. A render-side `CosmeticLoadout` (`outfitId`, `inkPaletteId`, `trailStyleId`, `weaponSkins`) feeds `assets.ts` and the toon/trail shaders.
+5. **Additional Modes (Boss Rush, Endless Tower, Speedrun Ghosts, Modifiers/Mutations):** `StageDef`, `RoomDef`, and `WaveDef` are 100% JSON-serializable plain data passed into `createGame({ stage, loadout, skills, modifiers })`. Fixed 60 Hz tick + seeded RNG + clean `ActionInput` struct enables input-recorded ghosts/replays and headless combat bots automatically.
+6. **Co-op / Clones:** `sim.players: PlayerState[]` (length 1 initially) + `step(dt, inputsByPlayer)` + target selection in `AttackTokenDirector` — keeps 2p co-op or a *Shadow-Clone* ability cheap to add later.
+7. **Interactive Arena Props & Custom Arenas:** JSON-serializable `RoomDef.props[]` backed by a `PROP_TYPES` registry (barrels, crates, railings, weapon pickups) and a decoupled `CameraController` with pluggable modes (`combat`, `bossIntro`, `finisher`, `freePhoto`).
+8. **Event-Driven Audio & VFX:** Studio/Lyria stems, boss voice lines, and comic `BREAK!`/`CLANG!` bursts subscribe strictly to typed `SimEvent`s — zero audio calls inside `src/sim/`.
+
+---
+
+## 10. Phased Checklist (Anti-Balloon Plan)
 
 - [ ] **Phase 0 — Skeleton & Guardrails:** Strict TS + Vite + Vitest + Biome + GitHub Actions `checks.yml` + pure `src/sim/` import-purity test + URL debug hooks (`?room=`, `?debug`, `?fps`, `?mute`) + `AGENTS.md` (≤100 lines) with `CLAUDE.md`/`GEMINI.md` `@AGENTS.md` shims.
 - [ ] **Phase 1 — The Dojo & Starter Trio (Feel Gate):** Bare Fists + Katana + Dual Pistols, 1 Dummy + 1 Grunt, Option A 3-button controls, smart gun auto-targeting, stylized blockout rigs, dual-mode soft/hard camera, hitstop, parry, launch/juggle, Flash-Swap. **Hard gate:** *Do not start Phase 2 until this single room feels 10/10 to play for 10 minutes straight.*
@@ -212,7 +227,7 @@ Node/Vitest/Vite default to 19 workers on a 20-thread CPU, which saturates 16 GB
 
 ---
 
-## 10. Open Decisions to Lock In Next
+## 11. Open Decisions to Lock In Next
 
 - [ ] **Final Title & Protagonist Name:** Keep ***OVERPRINT*** or brainstorm alternatives? Name and backstory hook for the protagonist.
 - [ ] **Lead Control Scheme:** Keyboard + Mouse first (with full Gamepad support) vs. Gamepad first (with full KBM support)?
