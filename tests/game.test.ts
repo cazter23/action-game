@@ -23,15 +23,15 @@ test("stage data round trips and each session owns its definitions", () => {
 
 test("buffered taps are consumable once and expire on the seventh following tick", () => {
   const game = createGame();
-  game.step([{ ...neutral, pressed: ["gun", "blade"] }]);
+  game.step([{ ...neutral, pressed: ["gun", "finisher"] }]);
   const player = game.state.players[0];
   if (!player) throw new Error("Missing player");
   expect(consume(player.input, "gun")).toBe(true);
   expect(consume(player.input, "gun")).toBe(false);
   for (let i = 0; i < 6; i++) game.step([]);
-  expect(player.input.expires.blade).toBe(8);
+  expect(player.input.expires.finisher).toBe(8);
   game.step([]);
-  expect(consume(player.input, "blade")).toBe(false);
+  expect(consume(player.input, "finisher")).toBe(false);
 });
 
 test("reset restores every snapshot key and emits one summary after the last tick", () => {

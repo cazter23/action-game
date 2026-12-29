@@ -9,7 +9,7 @@ export interface CharacterRig {
 }
 
 export function createCharacter(scene: Scene): CharacterRig {
-  const { root, pelvis, torso, head, limbs, scarf } = makeRogue();
+  const { root, pelvis, torso, head, limbs, blade, sheathedHilt, scarf } = makeRogue();
   const shadow = new Mesh(
     new CircleGeometry(0.46, 24),
     new MeshBasicMaterial({
@@ -25,50 +25,98 @@ export function createCharacter(scene: Scene): CharacterRig {
   shadow.position.y = 0.021;
   root.add(shadow);
   scene.add(root);
+  let drawnUntil = -1;
+  let lastTime = -1;
   return {
     pose(body, time, turn, player) {
       const c = player.combat;
-      const punch = strike(player);
+      const move = strike(player);
+      if (time < lastTime) drawnUntil = -1;
+      lastTime = time;
+      if (c.slot !== "blade") drawnUntil = -1;
+      else if (c.phase !== "idle" || c.chainLeft > 0) drawnUntil = time + 2.4;
+      const isBlade = c.slot === "blade" && c.phase !== "idle";
+      const drawn = c.slot === "blade" && time <= drawnUntil;
+      if (blade) blade.visible = drawn;
+      if (sheathedHilt) sheathedHilt.visible = !drawn;
       const recovering = c.phase === "recovery";
-      const hook = "arc" in punch;
-      const force = punch.force;
-      const side = punch.side;
+      const plunging = c.phase === "plunge";
+      const hook = "arc" in move;
+      const isLaunch = isBlade && move.reaction === "launch";
+      const chargeFrame = c.phase === "startup" ? c.frame + c.holdBonus : c.frame;
+      const activeFrame = c.heavy ? chargeFrame : c.frame;
+      const launchCoil =
+        isBlade && !c.air && c.phase === "startup" && !c.released
+          ? MathUtils.smoothstep(chargeFrame, 3, 8)
+          : 0;
+      const launchPose = isLaunch ? 1 : launchCoil;
+      const isSlam = isBlade && (plunging || (c.air && c.heavy));
+      const isFistSlam = !isBlade && c.slot === "fists" && (plunging || (c.air && c.heavy));
+      const isAirKnee = !isBlade && c.air && c.phase !== "idle" && move.name === "Air Knee";
+      const isMeteorCross = !isBlade && c.air && c.phase !== "idle" && move.name === "Meteor Cross";
+      const isStep = c.phase === "idle" && c.stepTicks > 0 && body.y > 0.1;
+      const stepPop = isStep ? Math.sin((c.stepTicks / 12) * Math.PI) : 0;
+      const isSpin = isBlade && move.name === "Iai Sweep";
+      const force = move.force;
+      const side = move.side;
       // Keep the hips loaded through contact. Let the shoulder pass the
       // planting foot before the hand draws back to guard.
-      const release = recovering ? c.frame / punch.recovery : 0;
+      const release = recovering ? c.frame / Math.max(1, move.recovery) : 0;
       const weight = recovering
         ? 1 - MathUtils.smoothstep(release, 0.23, 1)
-        : c.phase === "startup"
-          ? MathUtils.smoothstep(c.frame, 0, 3)
-          : 0;
-      const drive =
-        c.phase === "startup" && (c.released || c.heavy)
-          ? Math.max(0, 1 - (punch.startup - c.frame) / 3) ** 3
+        : plunging
+          ? 1
+          : c.phase === "startup"
+            ? MathUtils.smoothstep(c.frame, 0, 3)
+            : 0;
+      const drive = plunging
+        ? 1
+        : c.phase === "startup" && (c.released || c.heavy)
+          ? Math.max(0, 1 - (move.startup - activeFrame) / 3) ** 3
           : 0;
       const extend = recovering ? 1 - MathUtils.smoothstep(release, 0.15, 0.86) : drive;
       const follow = recovering ? Math.sin(Math.PI * Math.min(1, release * 2)) : 0;
-      const wind = recovering ? 0 : weight * (1 - drive);
-      const load = wind * (0.8 + 0.6 * MathUtils.smoothstep(c.frame, 4, 13));
-      const twist = side * ((hook ? 0.8 : 0.46) * extend + 0.23 * follow - 0.59 * load);
+      const wind = recovering || plunging ? 0 : weight * (1 - drive);
+      const load = wind * (0.8 + 0.6 * MathUtils.smoothstep(chargeFrame, 4, 13));
+      const fistTwist = side * ((hook ? 0.8 : 0.46) * extend + 0.23 * follow - 0.59 * load);
+      const bladeTwist = isSlam
+        ? 0.12 * extend
+        : MathUtils.lerp(
+            side * (1.05 * extend + 0.28 * follow - 0.82 * load),
+            0.52 * extend - 0.65 * load,
+            launchPose,
+          );
+      const twist = isBlade ? bladeTwist : fistTwist;
       const shift = 0.105 * load - (0.08 * extend + 0.055 * follow) * force;
       const pivot = twist * 0.31;
       const speed = Math.hypot(body.vx, body.vz);
-      const run = Math.min(1, speed / 5.8);
-      const blend = Math.min(1, speed / 2.8);
+      const airBlend = MathUtils.smoothstep(body.y, 0.04, 0.32);
+      const run = Math.min(1, speed / 5.8) * (1 - airBlend);
+      const blend = Math.min(1, speed / 2.8) * (1 - airBlend);
       const cycle = (body.distance / 3.05) % 1;
       const phase = cycle * 2 * Math.PI;
       const breath = Math.sin(time * 3.25);
       const direction = angleDelta(body.yaw, Math.atan2(-body.vx, -body.vz));
       const forward = Math.cos(direction),
         across = -Math.sin(direction);
+      const slamDrop =
+        (isSlam || isFistSlam) && recovering ? 0.24 * extend : 0.16 * load * launchPose;
       const height =
         0.906 -
         0.105 * load -
-        0.064 * extend +
+        0.064 * extend -
+        slamDrop +
         0.006 * breath -
         run * (0.065 + 0.032 * Math.cos(phase * 2));
+      const spin = isSpin
+        ? (recovering ? 0.45 + 0.55 * MathUtils.smoothstep(release, 0, 0.62) : 0.45 * drive) *
+          Math.PI *
+          2
+        : isMeteorCross
+          ? -side * (recovering ? 0.35 * (1 - release) : 0.35 * drive) * Math.PI
+          : 0;
       root.position.set(body.x, body.y, body.z);
-      root.rotation.y = body.yaw;
+      root.rotation.y = body.yaw + spin;
       const air = 1 / (1 + Math.max(0, body.y) * 0.35);
       shadow.position.y = 0.021 - body.y;
       shadow.scale.set(air, 0.65 * air, 1);
@@ -76,11 +124,26 @@ export function createCharacter(scene: Scene): CharacterRig {
       pelvis.position.set(0, height, shift);
       pelvis.rotation.set(0, pivot, 0);
       torso.rotation.set(
-        -0.1 - run * (forward > 0 ? 0.265 : 0.085) * forward,
-        0.31 * (1 - blend) - 0.18 * Math.sin(phase) * run,
+        -0.1 -
+          run * (forward > 0 ? 0.265 : 0.085) * forward -
+          0.14 * airBlend -
+          (drawn && !isBlade ? 0.07 * run : 0),
+        0.31 * (1 - blend) -
+          0.18 * Math.sin(phase) * run +
+          (drawn && !isBlade ? 0.24 * (1 - blend) : 0),
         -0.045 * (1 - blend) - 0.13 * run * across + 0.09 * turn,
       );
-      torso.rotation.x -= 0.13 * load + 0.27 * extend + 0.095 * follow;
+      if (isSlam || isFistSlam) {
+        torso.rotation.x += 0.38 * load - 0.66 * (plunging ? 1 : extend);
+      } else if (isAirKnee) {
+        torso.rotation.x += 0.22 * extend - 0.24 * load;
+      } else if (isStep) {
+        torso.rotation.x += 0.32 * stepPop;
+      } else {
+        const sweepX = -(0.13 * load + 0.27 * extend + 0.095 * follow);
+        const launchX = -(0.36 * load - 0.34 * extend);
+        torso.rotation.x += MathUtils.lerp(sweepX, launchX, launchPose);
+      }
       torso.rotation.y = torso.rotation.y * (1 - weight) + twist - pivot;
       torso.rotation.z -= side * (0.17 * load - 0.11 * extend);
       head.rotation.set(
@@ -88,6 +151,19 @@ export function createCharacter(scene: Scene): CharacterRig {
         -(torso.rotation.y + pivot) * 0.82,
         -torso.rotation.z * 0.8,
       );
+      if (blade) {
+        if (!isBlade) {
+          blade.rotation.set(-Math.PI * 0.66, 0, 0.22);
+        } else if (isSlam) {
+          blade.rotation.set(plunging || recovering ? -Math.PI * 0.56 : -Math.PI * 0.35, 0, 0);
+        } else if (isLaunch) {
+          blade.rotation.set(-Math.PI * 0.38, 0, 0.22);
+        } else if (isSpin) {
+          blade.rotation.set(-Math.PI * 0.5, 0, 0.45 * extend);
+        } else {
+          blade.rotation.set(-Math.PI * 0.48, 0, side * 0.34 * extend);
+        }
+      }
       for (const { s, thigh, shin, foot, arm, elbow, hand } of limbs) {
         // Plant for 24% of the cycle at exactly the ground speed. The
         // returning foot folds up behind, then swings past the planted foot.
@@ -114,31 +190,136 @@ export function createCharacter(scene: Scene): CharacterRig {
         const spread = Math.atan2(dx, down);
         const bend = Math.acos(Math.min(1, Math.hypot(dx, down, dz) / 0.88));
         const hip = Math.atan2(-dz, Math.hypot(dx, down)) + bend;
-        thigh.rotation.set(hip, 0, spread, "ZXY");
-        shin.rotation.x = -2 * bend;
+        // Blend into an athletic mid-air knee tuck while airborne (plus Air Knee & Enemy Step kicks).
+        let airHip = s > 0 ? 0.92 : 0.32;
+        let airShin = s > 0 ? -1.42 : -0.78;
+        if (isAirKnee) {
+          const strikeLeg = s === 1;
+          airHip = strikeLeg
+            ? MathUtils.lerp(0.5, 1.72, extend)
+            : MathUtils.lerp(0.3, -0.52, extend);
+          airShin = strikeLeg ? MathUtils.lerp(-0.9, -2.05, extend) : -0.45;
+        } else if (isFistSlam && plunging) {
+          airHip = s > 0 ? 1.15 : 0.72;
+          airShin = s > 0 ? -1.75 : -1.25;
+        } else if (isStep) {
+          // Kick-off vault: back leg extends down, lead knee drives up.
+          airHip = s > 0 ? 0.92 + 0.55 * stepPop : 0.32 - 0.85 * stepPop;
+          airShin = s > 0 ? -1.42 - 0.45 * stepPop : -0.78 + 0.55 * stepPop;
+        }
+        const hipAngle = MathUtils.lerp(hip, airHip, airBlend);
+        const shinAngle = MathUtils.lerp(-2 * bend, airShin, airBlend);
+        thigh.rotation.set(hipAngle, 0, spread * (1 - airBlend * 0.5), "ZXY");
+        shin.rotation.x = shinAngle;
         foot.rotation.set(
-          2 * bend - hip - 0.44 * lift,
-          -0.12 * s * (1 - blend) - pivot,
-          -spread,
+          MathUtils.lerp(2 * bend - hip - 0.44 * lift, -0.35, airBlend),
+          (-0.12 * s * (1 - blend) - pivot) * (1 - airBlend),
+          -spread * (1 - airBlend * 0.5),
           "XZY",
         );
         arm.rotation.set(
           -0.16 - 0.18 * s * (1 - blend) - 0.26 * run - 0.81 * stride * forward + breath * 0.024,
           0,
-          s * (0.23 + 0.1 * run),
+          s * (0.23 + 0.1 * run + 0.18 * airBlend),
         );
         elbow.rotation.x = 0.97 + 0.43 * run - 0.105 * s;
-        const active = s === side;
-        const reachArm = active ? extend : 0;
-        arm.rotation.x =
-          arm.rotation.x * (1 - weight) + (active ? -0.72 : 0.34) * weight + 2.56 * reachArm;
-        arm.rotation.z += s * (0.4 * load - 0.25 * reachArm);
-        arm.rotation.y = -twist * (hook ? 0.65 : 0.88);
-        elbow.rotation.x += weight * 1.02 - 1.88 * reachArm;
-        if (hook && active) {
-          arm.rotation.z += side * (0.7 * wind + 0.25 * extend);
-          arm.rotation.x -= 0.32 * extend;
-          elbow.rotation.x += 0.69 * extend;
+
+        if (isBlade) {
+          const swordHand = s === 1;
+          if (isSlam) {
+            // Overhead raise during windup -> fierce downward cleave through plunge & landing.
+            const downSlash = plunging ? 1 : extend;
+            arm.rotation.x = swordHand
+              ? MathUtils.lerp(2.75, 0.45, downSlash) * weight + arm.rotation.x * (1 - weight)
+              : MathUtils.lerp(2.35, 0.15, downSlash) * weight + arm.rotation.x * (1 - weight);
+            arm.rotation.z = s * (0.14 + 0.28 * downSlash);
+            arm.rotation.y = 0;
+            elbow.rotation.x = swordHand
+              ? MathUtils.lerp(0.85, 0.25, downSlash)
+              : MathUtils.lerp(1.1, 0.6, downSlash);
+          } else if (launchPose > 0) {
+            // Smoothly blend from draw into low coiled crouch -> explosive skyward uppercut slash.
+            const sweepX = swordHand
+              ? arm.rotation.x * (1 - weight) + (1.42 * weight + 0.38 * extend)
+              : arm.rotation.x * (1 - weight) - 0.3 * weight + 0.4 * load;
+            const launchArmX = swordHand
+              ? arm.rotation.x * (1 - weight) + (-0.35 * load + 2.75 * extend)
+              : arm.rotation.x * (1 - weight) - 0.45 * weight;
+            const sweepZ = swordHand
+              ? 0.58 + side * (0.98 * extend - 0.72 * load)
+              : -0.48 - 0.32 * extend;
+            const launchArmZ = swordHand
+              ? 0.22 - 0.55 * load + 0.35 * extend
+              : -0.35 - 0.25 * extend;
+            const sweepY = swordHand ? -twist * 0.72 + side * (0.72 * extend - 0.8 * load) : 0;
+            const launchArmY = swordHand ? -0.45 * load + 0.2 * extend : 0;
+            const sweepElbow = swordHand ? 0.48 + 0.68 * load - 0.34 * extend : 1.18;
+            const launchElbow = swordHand ? 1.25 - 0.9 * extend : 1.1;
+            arm.rotation.x = MathUtils.lerp(sweepX, launchArmX, launchPose);
+            arm.rotation.z = MathUtils.lerp(sweepZ, launchArmZ, launchPose);
+            arm.rotation.y = MathUtils.lerp(sweepY, launchArmY, launchPose);
+            elbow.rotation.x = MathUtils.lerp(sweepElbow, launchElbow, launchPose);
+          } else if (isSpin) {
+            // Wide horizontal 360-degree Iai whirlwind hold.
+            arm.rotation.x = swordHand
+              ? 1.48 * weight + arm.rotation.x * (1 - weight)
+              : -0.35 * weight;
+            arm.rotation.z = swordHand ? 1.25 * extend - 0.45 * load : -0.62 * extend;
+            arm.rotation.y = swordHand ? 0.55 * extend - 0.6 * load : 0;
+            elbow.rotation.x = swordHand ? 0.22 + 0.55 * load : 1.05;
+          } else {
+            // Wide horizontal/diagonal Katana sweeps (right hand drives the blade across).
+            arm.rotation.x = swordHand
+              ? arm.rotation.x * (1 - weight) + (1.42 * weight + 0.38 * extend)
+              : arm.rotation.x * (1 - weight) - 0.3 * weight + 0.4 * load;
+            arm.rotation.z = swordHand
+              ? 0.58 + side * (0.98 * extend - 0.72 * load)
+              : -0.48 - 0.32 * extend;
+            arm.rotation.y = swordHand ? -twist * 0.72 + side * (0.72 * extend - 0.8 * load) : 0;
+            elbow.rotation.x = swordHand ? 0.48 + 0.68 * load - 0.34 * extend : 1.18;
+          }
+        } else if (drawn) {
+          // Persistent low samurai ready / chambara trailing-blade run posture.
+          if (s === 1) {
+            arm.rotation.x = -0.45 - 0.42 * run + breath * 0.02;
+            arm.rotation.z = 0.36 + 0.16 * run + 0.14 * airBlend;
+            arm.rotation.y = -0.22;
+            elbow.rotation.x = 0.35 + 0.15 * run;
+          } else {
+            arm.rotation.x = 0.2 * (1 - run) - 0.15 * run + breath * 0.02;
+            arm.rotation.z = -0.26 - 0.12 * run - 0.14 * airBlend;
+            arm.rotation.y = 0.18 * (1 - run);
+            elbow.rotation.x = 1.25 - 0.18 * run;
+          }
+        } else if (isFistSlam) {
+          // Fist-first meteor dive -> 3-point superhero ground-punch impact crouch.
+          const downPunch = plunging ? 1 : extend;
+          const slamHand = s === 1;
+          arm.rotation.x = slamHand
+            ? MathUtils.lerp(2.4, 0.32, downPunch) * weight + arm.rotation.x * (1 - weight)
+            : MathUtils.lerp(-0.55, -0.92, downPunch) * weight + arm.rotation.x * (1 - weight);
+          arm.rotation.z = slamHand ? 0.16 : -0.72 * downPunch;
+          arm.rotation.y = 0;
+          elbow.rotation.x = slamHand ? MathUtils.lerp(1.15, 0.15, downPunch) : 0.9;
+        } else if (isAirKnee) {
+          // Arms whip back to drive the rising flying knee forward.
+          arm.rotation.x = arm.rotation.x * (1 - weight) - 0.82 * extend + 0.45 * load;
+          arm.rotation.z = s * (0.42 + 0.32 * extend);
+          arm.rotation.y = -twist * 0.4;
+          elbow.rotation.x = 1.05 + 0.35 * extend;
+        } else {
+          const active = s === side;
+          const reachArm = active ? extend : 0;
+          arm.rotation.x =
+            arm.rotation.x * (1 - weight) + (active ? -0.72 : 0.34) * weight + 2.56 * reachArm;
+          arm.rotation.z += s * (0.4 * load - 0.25 * reachArm);
+          arm.rotation.y = -twist * (hook ? 0.65 : 0.88);
+          elbow.rotation.x += weight * 1.02 - 1.88 * reachArm;
+          if (hook && active) {
+            arm.rotation.z += side * (0.7 * wind + 0.25 * extend);
+            arm.rotation.x -= 0.32 * extend;
+            elbow.rotation.x += 0.69 * extend;
+          }
         }
         hand.rotation.z = -s * 0.12;
       }
@@ -166,7 +347,7 @@ export function createCharacter(scene: Scene): CharacterRig {
         pelvis.position.y -= 0.69 * fall;
         torso.rotation.y = 0;
       }
-      scarf(time, run, turn, torso.rotation.y);
+      scarf(time, run + airBlend * 0.65, turn, torso.rotation.y);
     },
   };
 }

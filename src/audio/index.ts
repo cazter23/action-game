@@ -50,11 +50,40 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
       event.type !== "impact" &&
       event.type !== "swing" &&
       event.type !== "defense" &&
-      event.type !== "tell"
+      event.type !== "tell" &&
+      event.type !== "enemyStep" &&
+      event.type !== "bounce"
     )
       return;
     unlock();
     if (!ctx || !noise || ctx.state !== "running") return;
+    if (event.type === "enemyStep") {
+      const start = ctx.currentTime;
+      transient(ctx, noise, 1400, 4200, 0.16, 0.004, 0.075);
+      const kick = ctx.createOscillator();
+      const gain = ctx.createGain();
+      kick.frequency.setValueAtTime(220, start);
+      kick.frequency.exponentialRampToValueAtTime(580, start + 0.085);
+      gain.gain.setValueAtTime(0.09, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.09);
+      kick.connect(gain).connect(ctx.destination);
+      kick.start(start);
+      kick.stop(start + 0.09);
+      return;
+    }
+    if (event.type === "bounce") {
+      const start = ctx.currentTime;
+      const thump = ctx.createOscillator();
+      const gain = ctx.createGain();
+      thump.frequency.setValueAtTime(95, start);
+      thump.frequency.exponentialRampToValueAtTime(260, start + 0.12);
+      gain.gain.setValueAtTime(0.2, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+      thump.connect(gain).connect(ctx.destination);
+      thump.start(start);
+      thump.stop(start + 0.14);
+      return;
+    }
     if (event.type === "tell") {
       transient(ctx, noise, event.rush ? 1300 : 1800, event.rush ? 210 : 5100, 0.23, 0.01, 0.145);
       return;
@@ -77,13 +106,79 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
       return;
     }
     if (event.type === "swing") {
-      transient(ctx, noise, 450, 2100, event.heavy ? 0.15 : 0.094, 0.038, 0.115);
+      if (event.slot === "blade") {
+        // Sharp metallic draw and high-passed air slice distinct from Bare Fists.
+        transient(
+          ctx,
+          noise,
+          event.heavy ? 1500 : 2100,
+          event.heavy ? 5800 : 5200,
+          event.heavy ? 0.17 : 0.12,
+          0.012,
+          event.heavy ? 0.15 : 0.105,
+        );
+        const start = ctx.currentTime;
+        const duration = event.heavy ? 0.18 : 0.11;
+        const ring = ctx.createOscillator();
+        const gain = ctx.createGain();
+        ring.type = "triangle";
+        ring.frequency.setValueAtTime(event.heavy ? 1480 : 2150, start);
+        ring.frequency.exponentialRampToValueAtTime(event.heavy ? 2680 : 1620, start + duration);
+        gain.gain.setValueAtTime(event.heavy ? 0.048 : 0.032, start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        ring.connect(gain).connect(ctx.destination);
+        ring.start(start);
+        ring.stop(start + duration);
+      } else {
+        transient(ctx, noise, 450, 2100, event.heavy ? 0.15 : 0.094, 0.038, 0.115);
+      }
       return;
     }
     if (event.tick === lastImpactTick) return;
     lastImpactTick = event.tick;
     const power = event.force;
     const start = ctx.currentTime;
+    if (event.slot === "blade") {
+      const slam = event.reaction === "slam";
+      const launch = event.reaction === "launch";
+      const end = start + (slam ? 0.24 : 0.15) * power;
+      // Razor-sharp steel cut + high metallic ring (no blunt punch thump except Helm-Breaker slam).
+      transient(ctx, noise, 5800, 2200, 0.18 * power, 0.001, 0.065);
+      transient(
+        ctx,
+        noise,
+        slam ? 680 : 3100,
+        slam ? 120 : 1150,
+        (slam ? 0.28 : 0.12) * power,
+        0.002,
+        slam ? 0.16 : 0.065,
+      );
+      const steel = ctx.createOscillator();
+      const tail = ctx.createGain();
+      steel.type = "triangle";
+      steel.frequency.setValueAtTime(
+        (launch ? 1360 : slam ? 980 : 1880) + (event.tick % 29) * 10,
+        start,
+      );
+      steel.frequency.exponentialRampToValueAtTime(launch ? 2850 : slam ? 340 : 1240, end);
+      tail.gain.setValueAtTime(0.072 * power, start);
+      tail.gain.exponentialRampToValueAtTime(0.0001, end);
+      steel.connect(tail).connect(ctx.destination);
+      steel.start(start);
+      steel.stop(end);
+      if (slam) {
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.frequency.setValueAtTime(118, start);
+        sub.frequency.exponentialRampToValueAtTime(34, start + 0.22);
+        subGain.gain.setValueAtTime(0.24, start);
+        subGain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+        sub.connect(subGain).connect(ctx.destination);
+        sub.start(start);
+        sub.stop(start + 0.22);
+      }
+      return;
+    }
     const end = start + 0.15 * power;
     const body = ctx.createOscillator(),
       tail = ctx.createGain();

@@ -1,4 +1,5 @@
 import { bareFists } from "./bareFists";
+import { katana } from "./katana";
 
 export type MeleeSlot = "fists" | "blade";
 export type HitReaction = "stagger" | "knockdown" | "launch" | "juggle" | "slam";
@@ -14,6 +15,7 @@ export type MeleeMove = {
   readonly stop: number;
   readonly force: number;
   readonly push: number;
+  readonly stepForward?: number;
   readonly arc?: true;
   readonly hitShape: HitShape;
   readonly reaction: HitReaction;
@@ -21,6 +23,8 @@ export type MeleeMove = {
   readonly pushTicks?: number;
   readonly liftVy?: number;
   readonly airHangTicks?: number;
+  readonly hoverVy?: number;
+  readonly playerHangTicks?: number;
 };
 export type MeleeWeapon = {
   readonly slot: MeleeSlot;
@@ -28,8 +32,18 @@ export type MeleeWeapon = {
   readonly range: number;
   readonly standOff: number;
   readonly hold: number;
+  readonly pursueVy?: number;
+  readonly airZip?: true;
+  readonly airHold?: number;
   readonly chain: readonly [MeleeMove, ...MeleeMove[]];
   readonly heavy: Omit<MeleeMove, "side">;
+  readonly airChain?: readonly [MeleeMove, ...MeleeMove[]];
+  readonly airHeavy?: Omit<MeleeMove, "side"> & {
+    readonly plungeSpeed: number;
+    readonly shockwaveRadius: number;
+    readonly landingRecovery: number;
+    readonly bounce?: true;
+  };
 };
 
 export const meleeSlots: readonly MeleeSlot[] = ["fists", "blade"];
@@ -40,7 +54,7 @@ export function isMeleeWeapon(weapon: { readonly slot: string }): weapon is Mele
 
 export const WEAPONS = {
   bareFists,
-  katana: { slot: "blade", name: "Katana" },
+  katana,
   dualPistols: { slot: "gun", name: "Dual Pistols" },
 } as const;
 

@@ -166,16 +166,24 @@ export function createHud(
           ? "F / LB Parry · Shift / A Dodge"
           : target.hits
             ? `${target.hits} HIT${target.hits === 1 ? "" : "S"}  /  ${target.guardDown ? "GUARD BROKEN" : "GUARD UP"}`
-            : "Tap to chain · Hold to break";
+            : "Hold RMB launch/rise · Air: LMB/RMB weave · Hold slam · Space step";
     if (drill && drill.textContent !== hint) drill.textContent = hint;
     if (focus && focus.textContent !== label) focus.textContent = label;
     if (debug.hidden || !input) return;
+    const airTag =
+      player.combat.phase === "plunge" || player.combat.plunge
+        ? " PLUNGE"
+        : player.combat.stepTicks > 0
+          ? " STEP"
+          : motion.y > 0 || player.combat.air
+            ? ` AIR(${player.combat.airHits})`
+            : "";
     debug.textContent = [
       `DOJO / ${paused ? "PAUSED" : "LIVE"}   #${game.state.tick}`,
       `pos    ${motion.x.toFixed(2)}  ${motion.y.toFixed(2)}  ${motion.z.toFixed(2)}`,
       `speed  ${Math.hypot(motion.vx, motion.vz).toFixed(2)} m/s`,
       `move   ${input.current.x.toFixed(2)}  ${input.current.z.toFixed(2)}`,
-      `${player.combat.slot.padEnd(6)} ${player.combat.phase} ${player.combat.frame} / stop ${game.state.hitstop}`,
+      `${player.combat.slot.padEnd(6)} ${player.combat.phase} ${player.combat.frame}${airTag} / stop ${game.state.hitstop}`,
       `held   ${input.current.held.join(" ") || "—"}`,
       `buffer ${Object.keys(input.expires).join(" ") || "—"}`,
     ].join("\n");

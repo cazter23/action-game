@@ -19,7 +19,9 @@ import { defaultLook, disposeScene } from "./assets";
 import { createCameraController } from "./camera";
 import { createCharacter } from "./character";
 import { createGrunt } from "./grunt";
-import { createDummy, createImpact } from "./training";
+import { createImpact } from "./impact";
+import { createTrails } from "./trails";
+import { createDummy } from "./training";
 
 const plugins = new Map([["dojo", () => import("./dojo")]]);
 export async function createView(
@@ -55,6 +57,7 @@ export async function createView(
     lastWheel = -Infinity;
   const grunt = createGrunt(scene, bus);
   const impact = createImpact(scene, bus);
+  const trails = createTrails(scene, bus);
   const previousTarget = spawnMotion(room);
   Object.assign(previousTarget, activeTarget(game.state));
   const marker = new Mesh(
@@ -171,6 +174,7 @@ export async function createView(
         marker.visible && (id === "extra" || game.state.grunt?.phase !== "windup");
       controller.follow(pose);
       impact.draw(camera, game.state.tick);
+      trails.draw(pose, game.state.tick);
       grunt.draw(game.state, x, y, z, camera);
       focusIcon.quaternion.copy(camera.quaternion);
       stage.occlusion(camera.position.x, camera.position.z);
@@ -193,6 +197,7 @@ export async function createView(
       grunt.dispose();
       ink.dispose();
       impact.dispose();
+      trails.dispose();
       stage.dispose();
       disposeScene(scene);
       renderer.dispose();

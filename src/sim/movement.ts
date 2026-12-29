@@ -71,20 +71,24 @@ export function move(
   target: { x: number; z: number },
 ) {
   const { speed, acceleration, braking, turnRate } = gameConfig.movement;
+  const airborne = body.y > 0;
+  const control = airborne ? gameConfig.vertical.airControl : 1;
   const magnitude = Math.hypot(input.x, input.z);
   const scale = speed / Math.max(1, magnitude);
   const diffX = input.x * scale - body.vx,
     diffZ = input.z * scale - body.vz;
   const change = Math.hypot(diffX, diffZ);
   const amount =
-    change > 0 ? Math.min(1, ((magnitude > 0 ? acceleration : braking) * dt) / change) : 0;
+    change > 0
+      ? Math.min(1, ((magnitude > 0 ? acceleration : braking) * control * dt) / change)
+      : 0;
   const x = body.x,
     z = body.z;
   slide(body, room, (body.vx + diffX * amount) * dt, (body.vz + diffZ * amount) * dt);
   // Base velocity and stride on actual displacement, including contact.
   body.vx = (body.x - x) / dt;
   body.vz = (body.z - z) / dt;
-  body.distance += Math.hypot(body.x - x, body.z - z);
+  if (!airborne) body.distance += Math.hypot(body.x - x, body.z - z);
 
   const toX = body.x - target.x,
     toZ = body.z - target.z;

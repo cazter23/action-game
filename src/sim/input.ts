@@ -7,6 +7,7 @@ export const actions = [
   "finisher",
   "focus",
   "cycle",
+  "jump",
 ] as const;
 export type Action = (typeof actions)[number];
 export type ActionInput = {
@@ -19,6 +20,7 @@ export const neutral: ActionInput = { x: 0, z: 0, held: [], pressed: [] };
 export type BufferedInput = {
   current: ActionInput;
   expires: Partial<Record<Action, number>>;
+  heldTicks: Partial<Record<Action, number>>;
 };
 
 export function bufferInput(
@@ -30,6 +32,14 @@ export function bufferInput(
 ) {
   buffer.current = { x: input.x, z: input.z, held: [...input.held], pressed: [...input.pressed] };
   for (const action of actions) {
+    if (input.pressed.includes(action)) {
+      if (input.held.includes(action)) buffer.heldTicks[action] = 1;
+      else delete buffer.heldTicks[action];
+    } else if (input.held.includes(action)) {
+      buffer.heldTicks[action] = (buffer.heldTicks[action] ?? 0) + 1;
+    } else {
+      delete buffer.heldTicks[action];
+    }
     const expiry = buffer.expires[action];
     if (expiry === undefined) continue;
     // Capture taps during hitstop without spending their playable ticks.

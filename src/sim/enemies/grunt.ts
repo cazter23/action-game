@@ -31,6 +31,9 @@ export function spawnTarget(room: RoomDef) {
     juggleTicks: 0,
     juggleCount: 0,
     slammed: false,
+    dragged: false,
+    bounced: false,
+    launched: false,
   };
 }
 type Phase = "approach" | "windup" | "recover" | "stagger" | "launched" | "down" | "out";
@@ -93,6 +96,10 @@ function setPhase(g: ReturnType<typeof spawnGrunt>, phase: Phase, timer: number)
 export function landTarget(state: State, target: ReturnType<typeof spawnTarget>) {
   target.juggleTicks = 0;
   target.juggleCount = 0;
+  if (!target.dragged) {
+    target.bounced = false;
+    target.launched = false;
+  }
   const slammed = target.slammed;
   target.slammed = false;
   target.recoilDuration = slammed ? 18 : 10;
@@ -142,6 +149,9 @@ function defend(p: PlayerState, action: PlayerState["defense"]["action"], durati
   p.motion.vx = p.motion.vz = 0;
   p.combat.phase = "idle";
   p.combat.chainLeft = 0;
+  p.combat.air = false;
+  p.combat.plunge = false;
+  p.combat.airHangTicks = 0;
 }
 export function stepDefense(state: State, p: PlayerState, room: RoomDef) {
   const d = p.defense,
@@ -163,12 +173,20 @@ export function stepDefense(state: State, p: PlayerState, room: RoomDef) {
     d.action === "ready" &&
     (p.combat.phase === "idle" ||
       (p.combat.phase === "recovery" &&
-        (p.combat.frame >= 3 || (!p.combat.heavy && p.input.expires.parry !== undefined))))
+        (p.combat.frame >= 3 ||
+          (body.y === 0 && !p.combat.heavy && p.input.expires.parry !== undefined))))
   ) {
     const target = activeTarget(state);
     const yaw = Math.atan2(body.x - target.x, body.z - target.z);
-    if ((p.combat.phase === "idle" || p.combat.frame >= 3) && consume(p.input, "dodge")) {
+    const airborne = body.y > 0;
+    const maxAirDodges = p.abilities.has("doubleDodge") ? 2 : 1;
+    if (
+      (p.combat.phase === "idle" || p.combat.frame >= 3) &&
+      (!airborne || p.combat.airDodges < maxAirDodges) &&
+      consume(p.input, "dodge")
+    ) {
       defend(p, "dodge", 18);
+      if (airborne) p.combat.airDodges++;
       const { x, z } = p.input.current;
       const length = Math.hypot(x, z);
       d.dx = length > 0.1 ? x / length : Math.cos(yaw);
@@ -181,7 +199,7 @@ export function stepDefense(state: State, p: PlayerState, room: RoomDef) {
         g.timer <= cfg.perfectTicks &&
         Math.abs(body.y - g.y) < verticalHitRange &&
         Math.hypot(body.x - g.x, body.z - g.z) <= (g.rush ? 3.5 : 1.5);
-    } else if (consume(p.input, "parry")) {
+    } else if (!airborne && consume(p.input, "parry")) {
       defend(p, "parry", p.stats.parryTicks + cfg.parryGrace + cfg.blockGrace + 7);
       body.yaw = yaw;
     }

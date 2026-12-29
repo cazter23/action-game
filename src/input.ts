@@ -4,15 +4,26 @@ import { angleDelta } from "./sim/movement";
 const mouseSensitivity = 0.004;
 const bindings: Record<string, Action> = {
   Mouse0: "fists",
-  Mouse2: "focus",
+  Mouse2: "blade",
   Mouse3: "gun",
+  KeyE: "focus",
+  Space: "jump",
   KeyQ: "gun",
   KeyF: "parry",
   ShiftLeft: "dodge",
   ShiftRight: "dodge",
   KeyR: "finisher",
 };
-const buttons = { fists: 2, blade: 3, gun: 7, parry: 4, dodge: 0, finisher: 1, focus: 11 } as const;
+const buttons = {
+  fists: 2,
+  blade: 3,
+  gun: 7,
+  parry: 4,
+  dodge: 0,
+  finisher: 1,
+  focus: 11,
+  jump: 5,
+} as const;
 // A circular dead zone preserves shallow diagonals on both sticks.
 function stick(x = 0, z = 0) {
   const length = Math.hypot(x, z);
@@ -77,7 +88,9 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
   window.addEventListener(
     "keydown",
     (e) => {
-      if (suspended || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (suspended || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
+      if (e.repeat) return;
       if (e.code === "Escape") {
         e.preventDefault();
         onPause();
@@ -89,7 +102,6 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
         return;
       }
       if (!fallback && ["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) captureMouse();
-      if (e.code.startsWith("Arrow")) e.preventDefault();
       down(e.code);
     },
     { signal },
@@ -111,11 +123,10 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
     "mousedown",
     (e) => {
       if (suspended) return;
-      if (e.button === 0 && !document.pointerLockElement && !fallback) {
+      if ((e.button === 0 || e.button === 2) && !document.pointerLockElement && !fallback) {
         captureMouse();
         return;
       }
-      if (e.button === 2 && !fallback) captureMouse();
       if (e.button === 1) e.preventDefault();
       down(`Mouse${e.button}`);
     },

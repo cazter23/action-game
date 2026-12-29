@@ -217,7 +217,94 @@ export function makeRogue(enforcer = false) {
       band(foot, wrap, -0.019 + i * 0.016, 0.063, 0.013, 0.012, 0, -0.155 + i * 0.029);
     return { s, thigh, shin, foot, arm, elbow, hand };
   }
-  const limbs = [limb(-1), limb(1)];
+  const left = limb(-1),
+    right = limb(1);
+  const limbs = [left, right];
+  let blade: Group | undefined;
+  let sheathedHilt: Group | undefined;
+  if (!enforcer) {
+    // Hip scabbard (saya) slung across the left waist with exposed hilt when sheathed.
+    const scabbard = joint(pelvis, -0.205, 0.03, 0.02);
+    scabbard.rotation.set(-0.98, 0.16, 0.14);
+    shape(
+      scabbard,
+      black,
+      [
+        [-0.82, 0.015, 0.026, 0, 0.045],
+        [-0.52, 0.017, 0.029, 0, 0.02],
+        [-0.18, 0.018, 0.03, 0, 0.004],
+        [0.08, 0.019, 0.031, 0, 0],
+      ],
+      6,
+    );
+    band(scabbard, gold, 0.068, 0.022, 0.034, 0.028);
+    band(scabbard, red, -0.11, 0.022, 0.034, 0.095);
+    band(scabbard, gold, -0.805, 0.018, 0.029, 0.032, 0, 0.044);
+
+    sheathedHilt = joint(scabbard, 0, 0.085, 0);
+    band(sheathedHilt, gold, 0.008, 0.042, 0.054, 0.014);
+    shape(
+      sheathedHilt,
+      black,
+      [
+        [0.015, 0.014, 0.021],
+        [0.275, 0.015, 0.022],
+      ],
+      6,
+    );
+    for (let i = 0; i < 4; i++) band(sheathedHilt, red, 0.055 + i * 0.052, 0.016, 0.023, 0.022);
+    band(sheathedHilt, gold, 0.28, 0.016, 0.024, 0.02);
+
+    // Drawn Katana mounted in the right hand; toggled visible during Blade attacks.
+    blade = joint(right.hand, 0, -0.105, -0.02);
+    blade.rotation.set(-Math.PI * 0.48, 0, 0);
+    blade.visible = false;
+    shape(
+      blade,
+      black,
+      [
+        [-0.255, 0.014, 0.021],
+        [0.0, 0.015, 0.022],
+      ],
+      6,
+    );
+    for (let i = 0; i < 4; i++) band(blade, red, -0.21 + i * 0.052, 0.016, 0.023, 0.022);
+    band(blade, gold, -0.26, 0.016, 0.024, 0.02);
+    band(blade, gold, 0.008, 0.044, 0.058, 0.014);
+    band(blade, black, 0.008, 0.033, 0.044, 0.016);
+    shape(
+      blade,
+      "#f6f1e6",
+      [
+        [0.018, 0.007, 0.025, 0, 0],
+        [0.36, 0.0065, 0.024, 0, 0.007],
+        [0.72, 0.0055, 0.021, 0, 0.022],
+        [0.98, 0.0045, 0.016, 0, 0.045],
+        [1.08, 0.002, 0.003, 0, 0.064],
+      ],
+      6,
+    );
+    shape(
+      blade,
+      black,
+      [
+        [0.018, 0.005, 0.008, 0, 0.019],
+        [0.36, 0.0045, 0.007, 0, 0.025],
+        [0.72, 0.004, 0.006, 0, 0.038],
+        [0.98, 0.003, 0.005, 0, 0.056],
+      ],
+      6,
+    );
+  }
   finish();
-  return { root, pelvis, torso, head, limbs, scarf: enforcer ? () => {} : makeScarf(torso) };
+  return {
+    root,
+    pelvis,
+    torso,
+    head,
+    limbs,
+    blade,
+    sheathedHilt,
+    scarf: enforcer ? () => {} : makeScarf(torso),
+  };
 }

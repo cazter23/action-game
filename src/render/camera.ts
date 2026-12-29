@@ -54,8 +54,9 @@ export function createCameraController(room: RoomDef) {
       const limit = Math.min(1.2, distance * camera.aspect * 0.21);
       const center = MathUtils.clamp(side * 0.4, -limit, limit);
       const widen = Math.min(1.6, Math.max(0, behind * 0.55, Math.abs(side) * 0.18));
+      const airPull = Math.min(1.2, Math.max(0, body.y) * 0.35);
       offset += 0.1 * ((assist ? center : 0) - offset);
-      extraDistance += 0.1 * ((assist ? widen : 0) - extraDistance);
+      extraDistance += 0.1 * ((assist ? widen : 0) + airPull - extraDistance);
       return yaw;
     },
     zoom(delta: number) {

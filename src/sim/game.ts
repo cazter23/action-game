@@ -141,7 +141,7 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
         motion: spawnMotion(stage.rooms[0]),
         focus: "primary" as TargetId,
         ...resolvePlayerBuild(gameConfig.baseStats, loadout, skills, modifiers),
-        input: { current: structuredClone(neutral), expires: {} },
+        input: { current: structuredClone(neutral), expires: {}, heldTicks: {} },
       },
     ],
     rng: () => createRng(seed),

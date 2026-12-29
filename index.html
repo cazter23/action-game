@@ -8,16 +8,16 @@
     <link rel="icon" href="data:,"/>
   </head>
   <body>
-    <canvas aria-label="Rooftop Dojo. WASD to move, click for mouse look or use arrow keys. Esc to pause. Scroll to zoom, hold right mouse to lock on, T to reset."></canvas>
+    <canvas aria-label="Rooftop Dojo. WASD to move, Space to jump, LMB for fists, RMB for katana, hold E to lock on, click for mouse look or use arrow keys. Esc to pause, scroll to zoom, T to reset."></canvas>
     <header><span>01</span><strong>ROOFTOP DOJO</strong></header>
-    <section id="drill"><strong>BARE FISTS</strong> <span>Tap to chain · Hold to break</span><small>LMB / X</small></section>
+    <section id="drill"><strong>FISTS · KATANA</strong> <span>Hold RMB launch/rise · Air: LMB/RMB weave · Hold slam · Space step</span><small>LMB / X Fists · RMB / Y Katana · Space Jump / Enemy Step</small></section>
     <section id="duel" hidden>
       <label>ROGUE <progress id="player-hp"></progress></label>
       <label>GRUNT <progress id="grunt-hp"></progress></label>
     </section>
     <div id="cue" hidden></div>
     <aside><output id="fps" hidden></output><pre hidden></pre></aside>
-    <footer><kbd>G</kbd> <span id="opponent">Fight Grunt</span> <kbd>WASD</kbd> Move <kbd id="capture">Click</kbd> <span id="mode">Mouse look</span> <kbd>Esc</kbd> Pause <kbd>RMB</kbd> <span id="focus">Hold to lock</span> <button type="button" title="Reset Dojo (T)">Reset</button></footer>
+    <footer><kbd>G</kbd> <span id="opponent">Fight Grunt</span> <kbd>WASD</kbd> Move <kbd>Space</kbd> Jump <kbd>E</kbd> <span id="focus">Hold to lock</span> <kbd id="capture">Click</kbd> <span id="mode">Mouse look</span> <kbd>Esc</kbd> Pause <button type="button" title="Reset Dojo (T)">Reset</button></footer>
     <dialog aria-labelledby="pause-title">
       <div class="stripe">01 &nbsp; / &nbsp; ROOFTOP DOJO</div>
       <h1 id="pause-title">PAUSED</h1>
