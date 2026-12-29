@@ -91,7 +91,21 @@ Visual telegraph rule: **Electric Cyan/Gold flash = Parryable**, **Vermilion Red
 
 ---
 
-## 6. Phased Checklist (Anti-Balloon Plan)
+## 6. Tech Stack
+
+- **Language & Build:** TypeScript (`strict`) + Vite.
+- **3D Rendering:** Three.js (pinned version) with a shared 3-band toon shader, inverted-hull ink outlines, procedural slash ribbons/smear arcs, and lightweight post-fx (subtle paper grain, 2-frame comic impact flash).
+- **Physics & Combat Sim:** **Pure custom kinematic `src/sim/` (no Rapier3D / Matter.js)** — deterministic 60 Hz capsule-vs-AABB/ramp collision, swept arc/sphere hitboxes, magnet-lunges, hitstop freeze-frames, wall-bounce vectors, and tuned juggle gravity.
+- **3D Models & Animation:** Blender (via Blender MCP) → compressed `.glb` loaded via `GLTFLoader` + `THREE.AnimationMixer` (cross-faded locomotion + snappy pose-locks during hitstop). `src/render/assets.ts` auto-applies the shared toon/ink shader on load.
+- **UI & HUD:** Vanilla DOM + CSS + inline SVG (zero framework re-render overhead during 60 fps combat; crisp brush-stroke `D → SSS` Style Rank stamps and loadout cards).
+- **Audio:** Event-driven Web Audio API (`SimEvent`s) with layered adaptive music stems (`.mp3`/`.ogg`, never `.wav`) scaling with Style Rank (`B / A / S / SSS`) plus pitch-varied impacts, parries, and gunshots.
+- **Input:** Unified KBM + Gamepad action mapper with **~120 ms input buffering** and explicit cancel windows so inputs during hitstop/recovery never feel dropped.
+- **Quality & CI:** Vitest (frame-data, cancel-window, Attack-Token Director, and `src/sim/` import-purity tests), Biome (formatting + linting), and GitHub Actions `checks.yml`.
+- **Distribution:** GitHub Pages + reusable Go single-binary desktop launcher (`launcher/`).
+
+---
+
+## 7. Phased Checklist (Anti-Balloon Plan)
 
 - [ ] **Phase 0 — Skeleton & Guardrails:** Strict TS + Vite + Vitest + Biome + GitHub Actions `checks.yml` + pure `src/sim/` import-purity test + URL debug hooks (`?room=`, `?debug`, `?fps`, `?mute`) + `AGENTS.md` (<100 lines) with `@AGENTS.md` shims.
 - [ ] **Phase 1 — The Dojo & Starter Trio (Feel Gate):** Bare Fists + Katana + Dual Pistols, 1 Dummy + 1 Grunt, stylized blockout rigs, dual-mode soft/hard camera, hitstop, parry, launch/juggle, Flash-Swap. **Hard gate:** *Do not start Phase 2 until this single room feels 10/10 to play for 10 minutes straight.*
@@ -108,7 +122,7 @@ Visual telegraph rule: **Electric Cyan/Gold flash = Parryable**, **Vermilion Red
 
 ---
 
-## 7. Open Decisions to Lock In Next
+## 8. Open Decisions to Lock In Next
 
 - [ ] **Title, Setting & Premise:** What is the world/city, who is the protagonist, and who are the 4 bosses?
 - [ ] **Weapon Swapping Rule:** Pre-stage 3-slot loadout (1 Fist + 1 Blade + 1 Gun chosen before a raid) vs. live cycling *within* each category mid-fight?
