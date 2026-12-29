@@ -1,7 +1,8 @@
 # Action Game — Concept & Scope Spec (Working Draft)
 
-> **Working Title:** TBD (`action-game`)
+> **Working Title:** *OVERPRINT* (tentative — repo `action-game`)
 > **Genre:** Third-Person Character Action (*Batman: Arkham* × *Devil May Cry*)
+> **World & Tone:** Graphic-Novel Zine City (*Hi-Fi Rush* × *Samurai Champloo* × *DMC*) — high-swagger, loud comic energy, slanted boss title cards, graphic `BREAK!` / `CLANG!` impact bursts, funk-punk / hip-hop breakbeats
 > **Tech Stack:** TypeScript (strict), Three.js, Vite, Vitest, Biome, Blender (`.glb` hero assets), Go desktop launcher + GitHub Pages
 
 ---
@@ -11,7 +12,7 @@
 A tight, high-craft third-person character action game fusing **Arkham’s 1-vs-many rhythmic crowd flow & counters** with **Devil May Cry’s expressive offense, launches, air juggles, and weapon-switch cancels** — powered by an original **4-Tier Ink/Flow Escalation** system tied directly to the art direction.
 
 ### The Interlocking Weapon Triad
-You always carry **1 Fist + 1 Blade + 1 Gun** (a 3-slot loadout). Every category has its own dedicated button and mechanical job so switching mid-combo has zero friction:
+You carry **1 Fist + 1 Blade + 1 Gun** (a 3-slot loadout — **tentatively selected pre-stage**, wired behind a clean slot-swap interface so mid-stage quick-swap can be added later if desired). Every category has its own dedicated button and mechanical job so switching mid-combo has zero friction:
 
 - **Fists *(Flow, Counters & Crowd Control)*:** Fast magnet-lunge strikes across the arena, heavy guard-breaks, and bowling-ball knockbacks / wall-bounces.
 - **Blades *(Reach, Launch & Air Raves)*:** Wide crowd cleaves, upward launchers, aerial juggles, and slamming helm-breakers.
@@ -109,23 +110,26 @@ Inspired by *Sifu* and *DMC* missions (no open world, no bloated skill trees):
 
 *(All crowds are governed by an **Arkham-style Attack-Token Director** in `src/sim/` so enemies circle, flank, and take clean turns instead of attacking on the same frame.)*
 
-### 4 Custom Bosses (Escalating Skill Exams)
-1. **Stage 1 Boss — The Brawler:** Heavy strikes, shockwaves, cyan-parry vs. red-dodge fundamentals.
-2. **Stage 2 Boss — The Gun-Kata Specialist:** Arena verticality, pillars, acrobatic dashes, suppressive volleys.
-3. **Stage 3 Boss — The Swordmaster:** Blistering multi-hit blade strings, parries careless spam, rewards air-juggle and Flash-Swap punishes.
-4. **Stage 4 Boss — The Mirror / Mastermind:** Wields **Fists + Blade + Guns** across 2–3 escalating phases (*Vergil*-style finale).
+### 4 Handcrafted Raid Stages & 4 Custom Bosses (Noon → Vermilion Sunset)
+A cocky, stylish rogue tearing through 4 eccentric print-house district bosses running the sun-bleached metro city:
+1. **Stage 1 (Noon) — *Transit Zine Plaza*** *(sunlit concourse, concrete blocks, railings, giant red stamp-seal billboards)* → **Boss 1: *The Bouncer*** *(Heavy Press Enforcer — brass gauntlets, shockwave slams, cyan-parry vs. red-dodge fundamentals).*
+2. **Stage 2 (Afternoon) — *Billboard Skyway*** *(elevated walkways, advertising scaffolds, pillars, sniper sightlines)* → **Boss 2: *Halftone*** *(Dual-SMG / Sniper Acrobat — acrobatic dashes, laser sightlines, suppressive volleys; tests gun interrupts & mobility).*
+3. **Stage 3 (Golden Hour) — *The Ink Mill*** *(industrial print hall, hanging presses, pillars for wall-bounces)* → **Boss 3: *Razor Cut*** *(Flamboyant Dual-Blade Boss — oversized shades, blistering multi-hit strings, parries careless spam; tests rhythm & Flash-Swaps).*
+4. **Stage 4 (Vermilion Sunset) — *The Press Tower*** *(sky-high rooftop tower, wind-whipped banners, 360° halftone sky)* → **Boss 4: *The Editor*** *(The Mirror / Mastermind — wields **Fists + Blade + Guns** across 3 escalating phases; *Vergil*-style finale).*
 
 ---
 
-## 6. Art Direction — Sun-Bleached Ink-Print (`#1 × #4` Hybrid)
+## 6. Art Direction — Sun-Bleached Ink-Print Zine (`#1 × #4` Hybrid)
 
-![Concept Mockup — Sun-Bleached Ink-Print Hybrid](art-direction/concept-hybrid.jpg)
+![Concept Mockup — Sun-Bleached Ink-Print Combat](art-direction/concept-hybrid.jpg)
+![World & Tone Mockup — OVERPRINT Graphic-Novel Zine](art-direction/concept-overprint.jpg)
 
-- **Environment:** Sun-drenched daylight-to-sunset architecture rendered in a **desaturated warm paper, concrete, limestone, and heavy pitch-black sumi-e ink shadow** palette (3-band toon shader + subtle halftone/paper grain).
-- **Selective Combat Color:** Vivid color is reserved strictly for gameplay readability and hero identity:
-  - **Vermilion / Blazing Orange:** Sword ink-brush smear arcs, protagonist accent (scarf/lining), `REDLINE / OVERPRINT` flares, red unblockable attacks.
-  - **Electric Cyan / Gold:** Parry telegraphs, gun muzzle sparks, Flash-Swap cancel rings.
+- **Environment:** A stylized urban rooftop & transit city built like a living silkscreen comic zine — sun-drenched daylight-to-sunset architecture in a **desaturated warm paper, concrete, limestone, and heavy pitch-black sumi-e ink shadow** palette (3-band toon shader + subtle halftone skies & paper grain, giant vermilion stamp-seal billboards).
+- **Selective Combat Color & Comic Juice:** Vivid color is reserved strictly for gameplay readability, hero identity, and graphic comic feedback:
+  - **Vermilion / Blazing Orange:** Sword ink-brush smear arcs, protagonist accent (scarf/lining), `REDLINE / OVERPRINT` flares, red unblockable attacks, slanted zine boss title cards.
+  - **Electric Cyan / Gold:** Parry telegraphs, gun muzzle sparks, Flash-Swap cancel rings, bold graphic impact bursts (`BREAK!`, `CLANG!`).
   - **Heavy Ink Black:** Crisp inverted-hull outlines + 2-frame black-and-vermilion comic impact frames on heavy finishers.
+- **Audio / Music Vibe:** Punchy funk-punk / hip-hop breakbeats + sharp comic stings layering up across `COLD → SPARK → REDLINE → OVERPRINT`.
 
 ### Blender + Procedural Three.js Pipeline
 - **Blender (via Blender MCP → `.glb`):** Protagonist rig, 9 weapons, 4 custom bosses, enemy gear/masks/shields, and 10–15 hero landmark props per stage. Keep meshes low-poly with vertex colors or small palette textures (~100–300 KB per `.glb`).
@@ -210,7 +214,6 @@ Node/Vitest/Vite default to 19 workers on a 20-thread CPU, which saturates 16 GB
 
 ## 10. Open Decisions to Lock In Next
 
-- [ ] **Title, Setting & Premise:** What is the world/city, who is the protagonist, and who are the 4 bosses?
-- [ ] **Loadout Swapping Rule:** Pick 1 Fist + 1 Blade + 1 Gun before entering a stage (recommended — keeps Option A controls ultra-clean), or allow swapping *within* a category mid-stage?
+- [ ] **Final Title & Protagonist Name:** Keep ***OVERPRINT*** or brainstorm alternatives? Name and backstory hook for the protagonist.
 - [ ] **Lead Control Scheme:** Keyboard + Mouse first (with full Gamepad support) vs. Gamepad first (with full KBM support)?
-- [ ] **Stage Themes:** Finalize the 4 distinct visual locations (e.g., *Overpass Market → Container Docks → Steel Foundry → Crimson Broadcast/Bell Tower*).
+- [ ] **Mid-Stage Quick-Swap:** Confirm later during Phase 3 playtesting whether 3-slot pre-stage loadout stays strict or gains a quick-swap bench/cycle.
