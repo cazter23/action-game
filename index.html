@@ -8,9 +8,12 @@
     <link rel="icon" href="data:,"/>
   </head>
   <body>
-    <canvas aria-label="Rooftop Dojo. WASD to move, Space to jump, LMB for fists, RMB for katana, hold E to lock on, click for mouse look or use arrow keys. Esc to pause, scroll to zoom, T to reset."></canvas>
+    <canvas aria-label="Rooftop Dojo. WASD to move, Space to jump, LMB for fists, RMB for katana, Q or Mouse4 for dual pistols, hold E to lock on, click for mouse look or use arrow keys. Esc to pause, scroll to zoom, T to reset."></canvas>
     <header><span>01</span><strong>ROOFTOP DOJO</strong></header>
-    <section id="drill"><strong>FISTS · KATANA</strong> <span>Hold RMB launch/rise · Air: LMB/RMB weave · Hold slam · Space step</span><small>LMB / X Fists · RMB / Y Katana · Space Jump / Enemy Step</small></section>
+    <div id="hud-stack">
+      <section id="drill"><strong>FISTS · KATANA · PISTOLS</strong> <span>Tap Q snap-shot / air-suspend · Hold Q Twin Burst · Melee/Parry reloads</span><small>LMB / X Fists · RMB / Y Katana · Q / RT Pistols · Space Jump/Step</small></section>
+      <section id="chamber" aria-label="Pistol chamber"><strong>CHAMBER</strong><div id="pips"></div></section>
+    </div>
     <section id="duel" hidden>
       <label>ROGUE <progress id="player-hp"></progress></label>
       <label>GRUNT <progress id="grunt-hp"></progress></label>

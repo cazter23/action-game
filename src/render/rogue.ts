@@ -222,6 +222,7 @@ export function makeRogue(enforcer = false) {
   const limbs = [left, right];
   let blade: Group | undefined;
   let sheathedHilt: Group | undefined;
+  let pistols: [Group, Group] | undefined;
   if (!enforcer) {
     // Hip scabbard (saya) slung across the left waist with exposed hilt when sheathed.
     const scabbard = joint(pelvis, -0.205, 0.03, 0.02);
@@ -295,6 +296,20 @@ export function makeRogue(enforcer = false) {
       ],
       6,
     );
+
+    // Compact stylized Dual Pistols mounted in both hands; toggled visible when firing.
+    const makePistol = (handJoint: Group) => {
+      const gun = joint(handJoint, 0, -0.09, -0.015);
+      gun.visible = false;
+      // Grip nested in palm, slide + barrel extending along local -Y (forward when arm raises).
+      band(gun, black, -0.015, 0.022, 0.048, 0.075, 0, -0.018);
+      band(gun, red, -0.015, 0.024, 0.026, 0.034, 0, -0.016);
+      band(gun, black, -0.115, 0.024, 0.032, 0.21, 0, 0.034);
+      band(gun, "#f5ecd8", -0.12, 0.021, 0.02, 0.195, 0, 0.048);
+      band(gun, gold, -0.225, 0.016, 0.018, 0.022, 0, 0.04);
+      return gun;
+    };
+    pistols = [makePistol(left.hand), makePistol(right.hand)];
   }
   finish();
   return {
@@ -305,6 +320,7 @@ export function makeRogue(enforcer = false) {
     limbs,
     blade,
     sheathedHilt,
+    pistols,
     scarf: enforcer ? () => {} : makeScarf(torso),
   };
 }

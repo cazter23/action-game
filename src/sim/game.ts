@@ -2,6 +2,7 @@ import { type CombatEvent, spawnCombat, stepPlayerCombat } from "./combat";
 import { spawnDefense } from "./defense";
 import { type Opponent, spawnGrunt, spawnTarget, stepGrunt } from "./enemies/grunt";
 import { gameConfig } from "./gameConfig";
+import { spawnGun, stepGuns } from "./guns";
 import { type ActionInput, type BufferedInput, bufferInput, neutral } from "./input";
 import { type Motion, spawnMotion } from "./movement";
 import { stepSeparation, stepTargetPhysics } from "./physics";
@@ -59,6 +60,7 @@ export type PlayerState = ReturnType<typeof resolvePlayerBuild> & {
   focus: TargetId;
   defense: ReturnType<typeof spawnDefense>;
   combat: ReturnType<typeof spawnCombat>;
+  gun: ReturnType<typeof spawnGun>;
 };
 export type State = {
   extra: ReturnType<typeof spawnTarget> | null;
@@ -93,6 +95,10 @@ const bufferInputs: System = (state, inputs, emit) => {
       player.combat.intent.x = input.x;
       player.combat.intent.z = input.z;
     }
+    if (input.pressed.includes("gun")) {
+      player.gun.intent.x = input.x;
+      player.gun.intent.z = input.z;
+    }
     // Unlock even on ticks where hitstop or Slip-Time pauses combat.
     if (!input.held.includes("focus")) player.motion.locked = false;
     bufferInput(player.input, input, state.tick, gameConfig.bufferTicks, frozen(state));
@@ -104,6 +110,7 @@ const bufferInputs: System = (state, inputs, emit) => {
 const stepSystems: System[] = [
   (state, _inputs, _emit, room) => stepTargetPhysics(state, room, 1 / HZ),
   (state, _inputs, emit, room) => stepPlayerCombat(state, room, emit, 1 / HZ),
+  (state, _inputs, emit) => stepGuns(state, emit),
   (state, _inputs, emit, room) => stepGrunt(state, room, emit),
   (state, _inputs, _emit, room) => stepSeparation(state, room),
 ];
@@ -143,17 +150,21 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
     },
     dummy: () => spawnTarget(stage.rooms[0]),
     hitstop: () => 0,
-    players: () => [
-      {
-        id: 0,
-        defense: spawnDefense(),
-        combat: spawnCombat(),
-        motion: spawnMotion(stage.rooms[0]),
-        focus: "primary" as TargetId,
-        ...resolvePlayerBuild(gameConfig.baseStats, loadout, skills, modifiers),
-        input: { current: structuredClone(neutral), expires: {}, heldTicks: {} },
-      },
-    ],
+    players: () => {
+      const build = resolvePlayerBuild(gameConfig.baseStats, loadout, skills, modifiers);
+      return [
+        {
+          id: 0,
+          defense: spawnDefense(),
+          combat: spawnCombat(),
+          gun: spawnGun(build.stats.chamberCapacity),
+          motion: spawnMotion(stage.rooms[0]),
+          focus: "primary" as TargetId,
+          ...build,
+          input: { current: structuredClone(neutral), expires: {}, heldTicks: {} },
+        },
+      ];
+    },
     rng: () => createRng(seed),
   } satisfies { [K in keyof State]: () => State[K] };
   function initialize(): State {

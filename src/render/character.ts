@@ -9,7 +9,7 @@ export interface CharacterRig {
 }
 
 export function createCharacter(scene: Scene): CharacterRig {
-  const { root, pelvis, torso, head, limbs, blade, sheathedHilt, scarf } = makeRogue();
+  const { root, pelvis, torso, head, limbs, blade, sheathedHilt, pistols, scarf } = makeRogue();
   const shadow = new Mesh(
     new CircleGeometry(0.46, 24),
     new MeshBasicMaterial({
@@ -36,9 +36,16 @@ export function createCharacter(scene: Scene): CharacterRig {
       if (c.slot !== "blade") drawnUntil = -1;
       else if (c.phase !== "idle" || c.chainLeft > 0) drawnUntil = time + 2.4;
       const isBlade = c.slot === "blade" && c.phase !== "idle";
-      const drawn = c.slot === "blade" && time <= drawnUntil;
+      const gun = player.gun;
+      const drawn = c.slot === "blade" && time <= drawnUntil && gun.activeTicks === 0;
+      const isGun = c.phase === "idle" && gun.phase !== "idle";
+      const gunDrawn = !drawn && !isBlade && c.phase === "idle" && gun.activeTicks > 0;
       if (blade) blade.visible = drawn;
       if (sheathedHilt) sheathedHilt.visible = !drawn;
+      if (pistols) {
+        pistols[0].visible = gunDrawn;
+        pistols[1].visible = gunDrawn;
+      }
       const recovering = c.phase === "recovery";
       const plunging = c.phase === "plunge";
       const hook = move.anim === "hook" || move.anim === "airCross";
@@ -146,6 +153,13 @@ export function createCharacter(scene: Scene): CharacterRig {
       }
       torso.rotation.y = torso.rotation.y * (1 - weight) + twist - pivot;
       torso.rotation.z -= side * (0.17 * load - 0.11 * extend);
+      const gunFire = isGun && gun.phase === "fire";
+      const gunRecoil = gunFire ? Math.max(0, 1 - gun.frame / (gun.heavy ? 8 : 5)) : 0;
+      const gunAimDelta = isGun ? angleDelta(body.yaw, gun.aimYaw) : 0;
+      if (isGun) {
+        torso.rotation.y += gunAimDelta * 0.65 + (gun.heavy ? 0 : -gun.side * 0.16 * gunRecoil);
+        torso.rotation.x -= gunRecoil * (gun.heavy ? 0.18 : 0.08);
+      }
       head.rotation.set(
         -torso.rotation.x * 0.8,
         -(torso.rotation.y + pivot) * 0.82,
@@ -291,6 +305,29 @@ export function createCharacter(scene: Scene): CharacterRig {
             arm.rotation.y = 0.18 * (1 - run);
             elbow.rotation.x = 1.25 - 0.18 * run;
           }
+        } else if (isGun) {
+          const shootingArm = gun.heavy || s === gun.side;
+          if (gun.phase === "charge") {
+            arm.rotation.x = 1.25;
+            arm.rotation.z = s * 0.18;
+            arm.rotation.y = 0;
+            elbow.rotation.x = 0.55;
+          } else if (shootingArm) {
+            arm.rotation.x = 1.56 + gunRecoil * (gun.heavy ? 0.36 : 0.24);
+            arm.rotation.z = s * (gun.split ? 0.44 : gun.heavy ? 0.14 : 0.06);
+            arm.rotation.y = gunAimDelta * 0.25;
+            elbow.rotation.x = 0.08 + gunRecoil * 0.18;
+          } else {
+            arm.rotation.x = 0.85;
+            arm.rotation.z = s * 0.24;
+            arm.rotation.y = 0;
+            elbow.rotation.x = 0.92;
+          }
+        } else if (gunDrawn) {
+          arm.rotation.x = 0.22 - 0.18 * run + breath * 0.02;
+          arm.rotation.z = s * (0.28 + 0.08 * run);
+          arm.rotation.y = 0;
+          elbow.rotation.x = 0.88 - 0.12 * run;
         } else if (isFistSlam) {
           // Fist-first meteor dive -> 3-point superhero ground-punch impact crouch.
           const downPunch = plunging ? 1 : extend;

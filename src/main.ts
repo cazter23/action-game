@@ -30,6 +30,7 @@ async function boot() {
   if (!canvas) throw new Error("Missing canvas");
   const view = await createView(canvas, room, game, signal, bus);
   const input = connectInput(canvas, signal, () => {
+    if (paused) return;
     paused = true;
     input.suspend();
     hud.pause();
@@ -46,8 +47,8 @@ async function boot() {
     view.reset();
     render(previous);
   }
-  const hud = createHud(flags, game, reset, signal, () => {
-    input.resume();
+  const hud = createHud(flags, game, reset, signal, (capture = true) => {
+    input.resume(capture);
     sync();
     paused = false;
   });

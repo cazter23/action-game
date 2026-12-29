@@ -1,4 +1,5 @@
 import { bareFists } from "./bareFists";
+import { dualPistols } from "./dualPistols";
 import { katana } from "./katana";
 
 export type MeleeSlot = "fists" | "blade";
@@ -54,17 +55,49 @@ export type MeleeWeapon = {
     readonly bounce?: true;
   };
 };
+export type GunShot = {
+  readonly name: string;
+  readonly damage: number;
+  readonly startup: number;
+  readonly recovery: number;
+  readonly cooldown: number;
+  readonly stop: number;
+  readonly force: number;
+  readonly push: number;
+  readonly pushTicks?: number;
+  readonly cost: number;
+  readonly maxTargets: number;
+  readonly reaction: HitReaction;
+  readonly interruptCyan?: boolean;
+  readonly liftVy?: number;
+  readonly airHangTicks?: number;
+  readonly hoverVy?: number;
+  readonly playerHangTicks?: number;
+};
+export type GunWeapon = {
+  readonly slot: "gun";
+  readonly feel: HitFeel;
+  readonly name: string;
+  readonly range: number;
+  readonly hold: number;
+  readonly maxAirShots: number;
+  readonly tap: GunShot;
+  readonly burst: GunShot;
+};
 
 export const meleeSlots: readonly MeleeSlot[] = ["fists", "blade"];
 
 export function isMeleeWeapon(weapon: { readonly slot: string }): weapon is MeleeWeapon {
   return "chain" in weapon;
 }
+export function isGunWeapon(weapon: { readonly slot: string }): weapon is GunWeapon {
+  return "tap" in weapon;
+}
 
 export const WEAPONS = {
   bareFists,
   katana,
-  dualPistols: { slot: "gun", feel: "shot", name: "Dual Pistols" },
+  dualPistols,
 } as const;
 
 export type WeaponId = keyof typeof WEAPONS;

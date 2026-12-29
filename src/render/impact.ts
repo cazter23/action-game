@@ -70,12 +70,16 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
     slash: printBurst("SLASH!", "#ff4816", true),
     rise: printBurst("RISE!", "#22ecff", true),
     cleave: printBurst("CLEAVE!", "#ff3510", true),
+    snap: printBurst("SNAP!", "#22ecff", true),
+    bang: printBurst("BANG!", "#ffb621", true),
+    ko: printBurst("K.O.!", "#ff3510", true),
   };
   const streaks = new Group();
   const stroke = new PlaneGeometry(1, 1);
   const black = new MeshBasicMaterial({ color: "#1e161a" });
   const gold = new MeshBasicMaterial({ color: "#ffbd35" });
   const vermilion = new MeshBasicMaterial({ color: "#ff4215" });
+  const cyan = new MeshBasicMaterial({ color: "#22ecff" });
   const cream = new MeshBasicMaterial({ color: "#fff3cc" });
   const streakLines: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
   for (let i = 0; i < 12; i++) {
@@ -117,8 +121,10 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
   let hit: Impact | undefined;
 
   function pickTexture(event: Impact) {
+    if (event.kill) return textures.ko;
     if (event.bounced) return textures.bounce;
     if (event.brokeGuard) return textures.break;
+    if (event.feel === "shot") return event.heavy ? textures.bang : textures.snap;
     if (event.feel === "blade") {
       if (event.reaction === "launch") return textures.rise;
       if (event.reaction === "slam" || event.heavy || event.force >= 1.25) return textures.cleave;
@@ -130,9 +136,11 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
   const off = bus.on("sim", (event) => {
     if (event.type === "runEnded") hit = undefined;
     if (event.type !== "impact") return;
-    if (hit && hit.tick === event.tick && (!event.brokeGuard || hit.brokeGuard)) return;
+    if (hit && hit.tick === event.tick && !event.kill && (!event.brokeGuard || hit.brokeGuard))
+      return;
     hit = event;
-    const accent = event.feel === "blade" ? vermilion : gold;
+    const accent =
+      event.kill || event.feel === "blade" ? vermilion : event.feel === "shot" ? cyan : gold;
     for (let i = 0; i < streakLines.length; i++) {
       const line = streakLines[i];
       if (line) line.material = i % 3 ? black : accent;
@@ -145,15 +153,20 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
       streaks.visible = slashCuts.visible = burst.visible = false;
       if (!hit) return;
       const isBlade = hit.feel === "blade";
-      const strong = hit.heavy || hit.force >= 1.25;
+      const isShot = hit.feel === "shot";
+      const kill = !!hit.kill;
+      const strong = kill || hit.heavy || hit.force >= 1.25;
       const age = tick - hit.tick;
-      const t = age / (strong ? 16 : isBlade ? 9 : 11);
+      const t = age / (kill ? 26 : strong ? 16 : isShot ? 8 : isBlade ? 9 : 11);
       if (t >= 1) return;
       const power = hit.force;
       camera.updateMatrix();
       const lateral = hit.dx * camera.matrix.elements[0] + hit.dz * camera.matrix.elements[2];
       const direction = Math.abs(lateral) > 0.18 ? Math.sign(lateral) : hit.side;
-      const kick = power * Math.cos(age * 0.71) * (1 - t) ** 4;
+      const kick = power * Math.cos(age * (kill ? 0.45 : 0.71)) * (1 - t) ** (kill ? 2.6 : 4);
+      if (kill) {
+        camera.translateZ(-0.28 * (1 - t) ** 1.8);
+      }
       if (isBlade) {
         if (hit.reaction === "slam") {
           camera.translateY(-0.12 * kick);
@@ -175,15 +188,18 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
               ? -Math.PI * 0.45
               : direction * hit.side * 0.58;
         slashCuts.rotateZ(angle);
-        const stretch = (0.75 + t * 0.95) * Math.max(0.9, power);
+        const stretch = (0.75 + t * 0.95) * Math.max(0.9, power) * (kill ? 1.25 : 1);
         const thin = Math.max(0.08, (1 - t / 0.72) ** 1.3);
         slashCuts.scale.set(stretch, thin * Math.max(0.85, power), 1);
-      } else {
-        camera.translateX(-direction * 0.08 * kick);
-        camera.translateY(-0.042 * kick);
-        camera.translateZ(-0.21 * kick);
-        camera.rotateZ(-0.014 * direction * kick);
-        streaks.visible = t < 0.6;
+      }
+      if (!isBlade || kill) {
+        if (!isBlade) {
+          camera.translateX(-direction * 0.08 * kick);
+          camera.translateY(-0.042 * kick);
+          camera.translateZ(-0.21 * kick);
+          camera.rotateZ(-0.014 * direction * kick);
+        }
+        streaks.visible = t < (kill ? 0.75 : 0.6);
         streaks.quaternion.copy(camera.quaternion);
         streaks.position.set(hit.x, 1.42 + hit.y, hit.z);
         streaks.translateX(direction * (0.21 + t * 0.98) * power);
@@ -193,12 +209,13 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
       burst.quaternion.copy(camera.quaternion);
       burst.position.set(hit.x, 1.42 + hit.y + t * 0.54, hit.z);
       burst.translateX(direction * (0.43 + t * 0.36) * power);
-      burst.scale.setScalar((1.22 + t * 0.4) * Math.max(0.88, power));
+      burst.scale.setScalar((1.22 + t * 0.4) * Math.max(0.88, power) * (kill ? 1.28 : 1));
       burst.material.opacity = Math.min(1, 3 * (1 - t));
     },
     flash(tick: number) {
       return (
         !!hit &&
+        !hit.kill &&
         (hit.brokeGuard ||
           (hit.heavy && (hit.reaction === "knockdown" || hit.reaction === "slam"))) &&
         tick - hit.tick < 2
@@ -210,6 +227,7 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
       black.dispose();
       gold.dispose();
       vermilion.dispose();
+      cyan.dispose();
       cream.dispose();
       burst.material.map = null;
     },

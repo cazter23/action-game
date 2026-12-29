@@ -128,6 +128,11 @@ function resolve(state: State, p: PlayerState, g: ReturnType<typeof spawnGrunt>,
   if (d.action === "dodge" && d.frame < gameConfig.duel.invulnerable) {
     if (d.perfect) {
       state.slow = 21;
+      if (p.gun.chamber < p.stats.chamberCapacity) {
+        p.gun.chamber = p.stats.chamberCapacity;
+        p.gun.refillTicks = 14;
+      }
+      p.gun.passiveTicks = 0;
       feedback("perfect");
     }
     return;
@@ -146,6 +151,11 @@ function resolve(state: State, p: PlayerState, g: ReturnType<typeof spawnGrunt>,
     state.slow = perfect ? 9 : 0;
     // Hold the deflection pose through hitstop, then allow an immediate counter.
     d.duration = d.frame + 1;
+    if (p.gun.chamber < p.stats.chamberCapacity) {
+      p.gun.chamber = p.stats.chamberCapacity;
+      p.gun.refillTicks = 14;
+    }
+    p.gun.passiveTicks = 0;
     feedback(grade, 0.55);
     return;
   }

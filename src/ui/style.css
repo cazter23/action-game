@@ -181,10 +181,18 @@ button:hover {
   background: var(--accent);
   color: var(--ink);
 }
-#drill {
+#hud-stack {
   position: fixed;
   top: calc(5vh + clamp(50px, 5vw, 76px));
   left: 4vw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 1;
+}
+#drill {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 4px 12px;
@@ -203,6 +211,48 @@ button:hover {
 #drill span {
   grid-column: span 2;
   font-weight: normal;
+}
+#chamber {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  color: var(--paper);
+  background: var(--ink);
+  border-left: 4px solid #22ecff;
+  box-shadow: 3px 3px var(--paper);
+  font: 900 11px monospace;
+  letter-spacing: 0.08em;
+  transform: skew(-10deg) rotate(-2deg);
+  pointer-events: none;
+}
+#chamber.refill {
+  border-left-color: #ffcb42;
+}
+#chamber.dry {
+  border-left-color: var(--accent);
+  background: #461712;
+}
+#pips {
+  display: flex;
+  gap: 4px;
+}
+#pips i {
+  display: block;
+  width: 10px;
+  height: 12px;
+  background: #3d3538;
+  border: 1px solid #fff2d666;
+}
+#pips i.full {
+  background: #22ecff;
+  border-color: #fff2d6;
+}
+#chamber.refill #pips i.full {
+  background: #ffcb42;
+}
+#chamber.dry #pips i {
+  border-color: #ff5934;
 }
 @media (max-width: 600px) {
   #drill {

@@ -141,13 +141,15 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
     clear,
     suspend() {
       suspended = true;
+      captured = false;
+      pending = false;
       clear();
       releaseMouse();
     },
-    resume() {
+    resume(capture = true) {
       suspended = false;
       clear();
-      captureMouse();
+      if (capture) captureMouse();
     },
     sample(canCycle: boolean) {
       const pad = navigator.getGamepads?.().find((p) => p?.mapping === "standard");

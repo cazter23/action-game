@@ -8,7 +8,7 @@ export function createHud(
   game: Game,
   reset: (switchOpponent?: boolean, toggleExtra?: boolean) => void,
   signal: AbortSignal,
-  onResume: () => void,
+  onResume: (capture?: boolean) => void,
 ) {
   const fps = document.querySelector("output");
   const debug = document.querySelector("pre");
@@ -43,11 +43,11 @@ export function createHud(
   );
   const restart = document.querySelector("#restart");
   if (!menu || !resume || !restart) throw new Error("Missing pause menu");
-  function play() {
+  function play(capture = true) {
     menu?.close();
-    onResume();
+    onResume(capture);
   }
-  resume.addEventListener("click", play, { signal });
+  resume.addEventListener("click", () => play(true), { signal });
   restart.addEventListener(
     "click",
     () => {
@@ -66,7 +66,7 @@ export function createHud(
       if (menu.open) {
         if (e.code === "Escape" && !e.defaultPrevented && !e.repeat) {
           e.preventDefault();
-          play();
+          play(false);
         }
         return;
       }
@@ -96,6 +96,11 @@ export function createHud(
   );
   const drill = document.querySelector("#drill span");
   const focus = document.querySelector("#focus");
+  const chamberBox = document.querySelector<HTMLElement>("#chamber");
+  const pipsEl = document.querySelector<HTMLElement>("#pips");
+  let pipCount = 0;
+  let lastChamber = -1;
+  let lastChamberClass = "";
   fps.hidden = !flags.has("fps");
   debug.hidden = !flags.has("debug");
   let start = performance.now(),
@@ -167,9 +172,30 @@ export function createHud(
           ? "F / LB Parry · Shift / A Dodge"
           : target.hits
             ? `${target.hits} HIT${target.hits === 1 ? "" : "S"}  /  ${target.guardDown ? "GUARD BROKEN" : "GUARD UP"}`
-            : "Hold RMB launch/rise · Air: LMB/RMB weave · Hold slam · Space step";
+            : "Hold RMB launch/rise · Tap Q snap-shot / air-suspend · Hold Q Twin Burst";
     if (drill && drill.textContent !== hint) drill.textContent = hint;
     if (focus && focus.textContent !== label) focus.textContent = label;
+    if (chamberBox && pipsEl) {
+      const cap = player.stats.chamberCapacity;
+      if (pipCount !== cap) {
+        pipsEl.replaceChildren();
+        for (let i = 0; i < cap; i++) pipsEl.appendChild(document.createElement("i"));
+        pipCount = cap;
+        lastChamber = -1;
+      }
+      if (lastChamber !== player.gun.chamber) {
+        lastChamber = player.gun.chamber;
+        for (let i = 0; i < pipsEl.children.length; i++) {
+          pipsEl.children[i]?.classList.toggle("full", i < lastChamber);
+        }
+      }
+      const nextClass =
+        player.gun.dryTicks > 0 ? "dry" : player.gun.refillTicks > 0 ? "refill" : "";
+      if (lastChamberClass !== nextClass) {
+        lastChamberClass = nextClass;
+        chamberBox.className = nextClass;
+      }
+    }
     if (debug.hidden || !input) return;
     const airTag =
       player.combat.phase === "plunge" || player.combat.plunge
@@ -185,9 +211,15 @@ export function createHud(
       `speed  ${Math.hypot(motion.vx, motion.vz).toFixed(2)} m/s`,
       `move   ${input.current.x.toFixed(2)}  ${input.current.z.toFixed(2)}`,
       `${player.combat.slot.padEnd(6)} ${player.combat.phase} ${player.combat.frame}${airTag} / stop ${game.state.hitstop}`,
+      `gun    ${player.gun.phase} ${player.gun.chamber}/${player.stats.chamberCapacity} (cd ${player.gun.cooldown})`,
       `held   ${input.current.held.join(" ") || "—"}`,
       `buffer ${Object.keys(input.expires).join(" ") || "—"}`,
     ].join("\n");
   };
-  return { draw, pause: () => menu.showModal() };
+  return {
+    draw,
+    pause: () => {
+      if (!menu.open) menu.showModal();
+    },
+  };
 }

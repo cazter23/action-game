@@ -49,6 +49,7 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
     if (
       event.type !== "impact" &&
       event.type !== "swing" &&
+      event.type !== "shot" &&
       event.type !== "defense" &&
       event.type !== "tell" &&
       event.type !== "enemyStep" &&
@@ -57,6 +58,35 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
       return;
     unlock();
     if (!ctx || !noise || ctx.state !== "running") return;
+    if (event.type === "shot") {
+      const start = ctx.currentTime;
+      if (event.dry) {
+        transient(ctx, noise, 3600, 1700, 0.14, 0.001, 0.028);
+        return;
+      }
+      // Crisp comic pistol snap + tight low-mid punch (heavier layered double-shot on Twin Burst).
+      const heavy = event.heavy;
+      transient(
+        ctx,
+        noise,
+        heavy ? 3800 : 4800,
+        heavy ? 520 : 980,
+        heavy ? 0.28 : 0.19,
+        0.001,
+        heavy ? 0.12 : 0.068,
+      );
+      const pop = ctx.createOscillator();
+      const gain = ctx.createGain();
+      pop.type = "triangle";
+      pop.frequency.setValueAtTime((heavy ? 310 : 410) + (event.tick % 19) * 6, start);
+      pop.frequency.exponentialRampToValueAtTime(heavy ? 54 : 88, start + (heavy ? 0.14 : 0.075));
+      gain.gain.setValueAtTime(heavy ? 0.24 : 0.14, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + (heavy ? 0.15 : 0.08));
+      pop.connect(gain).connect(ctx.destination);
+      pop.start(start);
+      pop.stop(start + (heavy ? 0.15 : 0.08));
+      return;
+    }
     if (event.type === "enemyStep") {
       const start = ctx.currentTime;
       transient(ctx, noise, 1400, 4200, 0.16, 0.004, 0.075);
@@ -134,10 +164,41 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
       }
       return;
     }
-    if (event.tick === lastImpactTick) return;
+    if (event.tick === lastImpactTick && !event.kill) return;
     lastImpactTick = event.tick;
     const power = event.force;
     const start = ctx.currentTime;
+    if (event.kill) {
+      // Deep KO sub-bass drop + crisp lethal comic sting layered over the weapon hit.
+      const boom = ctx.createOscillator();
+      const boomGain = ctx.createGain();
+      boom.frequency.setValueAtTime(118, start);
+      boom.frequency.exponentialRampToValueAtTime(26, start + 0.42);
+      boomGain.gain.setValueAtTime(0.32, start);
+      boomGain.gain.exponentialRampToValueAtTime(0.001, start + 0.44);
+      boom.connect(boomGain).connect(ctx.destination);
+      boom.start(start);
+      boom.stop(start + 0.44);
+      transient(ctx, noise, 4200, 320, 0.28, 0.001, 0.16);
+      const sting = ctx.createOscillator();
+      const stingGain = ctx.createGain();
+      sting.type = "triangle";
+      sting.frequency.setValueAtTime(event.feel === "blade" ? 1320 : 520, start);
+      sting.frequency.exponentialRampToValueAtTime(
+        event.feel === "blade" ? 660 : 180,
+        start + 0.32,
+      );
+      stingGain.gain.setValueAtTime(0.09, start);
+      stingGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
+      sting.connect(stingGain).connect(ctx.destination);
+      sting.start(start);
+      sting.stop(start + 0.34);
+    }
+    if (event.feel === "shot") {
+      // Crisp hit-confirm ricochet zip layered onto shot impacts.
+      transient(ctx, noise, event.interrupt ? 5400 : 4400, 1900, 0.13 * power, 0.001, 0.045);
+      return;
+    }
     if (event.feel === "blade") {
       const slam = event.reaction === "slam";
       const launch = event.reaction === "launch";

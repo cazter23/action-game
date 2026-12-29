@@ -131,6 +131,31 @@ test("punch interrupts cyan and heavy knocks down, then a fresh chain can win", 
   expect(p.defense.hp).toBe(hp);
 });
 
+test("lethal blow emits kill flag, triggers KO hitstop, slow-mo and knockback flight", () => {
+  const events: Extract<SimEvent, { type: "impact" }>[] = [];
+  const game = createGame({ opponent: "grunt" }, (e) => {
+    if (e.type === "impact") events.push(e);
+  });
+  const g = game.state.grunt;
+  if (!g) throw new Error("Missing grunt");
+  const p = game.state.players[0];
+  if (!p) throw new Error("Missing player");
+  g.hp = 5;
+  p.motion.x = g.x;
+  p.motion.z = g.z + 1.1;
+  const startZ = g.z;
+  game.step([{ ...neutral, pressed: ["fists"] }]);
+  for (let i = 0; i < 5; i++) game.step([neutral]);
+  expect(g.hp).toBe(0);
+  expect(g.phase).toBe("out");
+  expect(events.at(-1)?.kill).toBe(true);
+  expect(game.state.hitstop).toBe(gameConfig.combat.killHitstop);
+  expect(game.state.slow).toBe(gameConfig.combat.killSlowTicks);
+  expect(g.vy).toBeGreaterThanOrEqual(gameConfig.combat.killLiftVy);
+  for (let i = 0; i < 60; i++) game.step([neutral]);
+  expect(Math.hypot(g.x - p.motion.x, g.z - startZ)).toBeGreaterThan(2);
+});
+
 test("a tap during Slip-Time becomes a counter without waiting for dodge recovery", () => {
   const { game, g, press, windup, advance } = duel();
   windup(1);

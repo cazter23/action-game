@@ -4,7 +4,7 @@
 
 Use Node 26 and `npm ci`, then `npm run dev`. Open `/?room=dojo&debug&fps&mute` on the printed URL.
 Click the Dojo or press WASD to capture the mouse for continuous turns. L retries capture. Arrows and the right stick also steer the camera. Scroll to zoom. Esc pauses and releases the cursor. Click Resume or press Esc again to return.
-After mouse capture, tap LMB or gamepad X for Bare Fists (Jab → Cross → Hook, hold 14 ticks for Breaker). Tap RMB or gamepad Y for Katana sweeps (Draw Cut → Cross Cut → Iai Sweep), hold 13 ticks for Rising Cut (keep holding to pursue airborne), tap in mid-air for a 3-hit Air Rave, or hold 8 ticks in mid-air for Helm-Breaker. Press Space or RB to jump. A directional or locked strike closes to weapon range; neutral strikes assist within 3.5 m in front.
+After mouse capture, tap LMB or gamepad X for Bare Fists (Jab → Cross → Hook, hold 14 ticks for Breaker). Tap RMB or gamepad Y for Katana sweeps (Draw Cut → Cross Cut → Iai Sweep), hold 8 ticks for Rising Cut (keep holding to pursue airborne), tap in mid-air for a 3-hit Air Rave, or hold 11 ticks in mid-air for Helm-Breaker. Tap Q, Mouse4 or RT for auto-targeted Dual Pistols Snap Shots (air-suspend and cyan-interrupt), or hold 12 ticks for a Twin Burst (hits up to 2 targets); melee hits, Enemy Steps, parries and perfect dodges reload chambers. Press Space or RB to jump or Enemy Step. A directional or locked strike closes to weapon range; neutral strikes assist within 3.5 m in front.
 Both drills start with soft targeting. A pale ring previews your target. Steer to choose a target, or release movement to prioritize an attacking Grunt. Hold E or R3 for hard lock. The cyan marker persists until you release it, the target drops or the gap exceeds 10 m.
 Movement and dodges are camera-relative. Manual look takes priority for 1.5 seconds. Hard lock can then ease the horizontal view around if the target leaves the middle 65% of the screen or crosses behind you.
 G, D-pad right or the pause menu switches between the dummy and Grunt. T or D-pad down rematches. V or D-pad left toggles a second practice dummy and restarts the drill. With two targets and hard lock, scroll or flick the right stick horizontally to switch. Scroll zooms when unlocked or training with one target. Add `&opponent=grunt&extra` for both.
@@ -17,6 +17,7 @@ The debug overlay shows position, speed, world-space movement, held actions and 
 | `src/input.ts` | Sample KBM and standard gamepads into actions once per tick. |
 | `src/sim/game.ts` | Own run state, ordered step systems, RNG, reset and inspection snapshots. |
 | `src/sim/combat.ts` | Step melee attacks, plunges, and jump/Enemy Step. |
+| `src/sim/guns.ts` | Step Dual Pistols auto-targeting, air-suspend, bursts, and chamber refills. |
 | `src/sim/hits.ts` | Resolve hit shapes, vertical reactions, knockback, and impact events. |
 | `src/sim/targeting.ts` | Score assisted strikes, acquire a hard lock and cycle between practice targets. |
 | `src/sim/defense.ts` | Own player parry, deflect, block, dodge and hurt state. |
@@ -44,4 +45,4 @@ Reset preserves pause state and live tuning. Use `snapshotRuntimeConfig()` befor
 
 ## Development handoff
 
-Phase 1D (Katana sweeps, hold-to-launch Rising Pursuit, 3-hit Air Rave, Helm-Breaker plunge, manual Jump, procedural Katana + vermilion ink-brush trails, and steel SFX) is complete on top of `4a242b6`. Next are Phase 1E (Dual Pistols auto-targeted snap-shots, air-suspend, and chamber reload loop) and Phase 1F (Flash-Swap hitstop cancels) before the ten-minute Dojo feel gate. Keep Phase 2 behind that gate.
+Phase 1E (Dual Pistols auto-targeted Snap Shots, air-suspend, cross-room cyan interrupts, Twin Burst dual-target split, Chamber/Heat melee-reload loop, tracers, bursts, audio, and HUD) is complete. Next is Phase 1F (Flash-Swap hitstop cancels) before the ten-minute Dojo feel gate. Keep Phase 2 behind that gate.

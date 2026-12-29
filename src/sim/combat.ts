@@ -2,6 +2,7 @@ import { type DefenseEvent, stepDefense } from "./defense";
 import type { TellEvent } from "./enemies/grunt";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
+import { refillChamber, type ShotEvent } from "./guns";
 import { applyHits, applyTargetReaction, type BounceEvent, collectHits, type Impact } from "./hits";
 import { consume } from "./input";
 import { angleDelta, move, slide, stepVertical, verticalHitRange } from "./movement";
@@ -34,6 +35,7 @@ export type CombatEvent =
   | DefenseEvent
   | Impact
   | BounceEvent
+  | ShotEvent
   | { type: "enemyStep"; playerId: number; tick: number; x: number; y: number; z: number }
   | {
       type: "swing";
@@ -103,6 +105,8 @@ function begin(
   c.air = airborne;
   c.plunge = false;
   c.phase = "startup";
+  player.gun.phase = "idle";
+  player.gun.activeTicks = 0;
   c.frame = 0;
   c.hit = c.heavy = c.released = c.swung = false;
   const holdLimit = airborne ? (weapon.airHold ?? weapon.hold) : weapon.hold;
@@ -361,6 +365,7 @@ export function stepPlayerCombat(
       c.airWhiffs = 0;
       c.airDodges = 0;
       c.stepTicks = 0;
+      player.gun.airShots = 0;
       if (c.phase === "plunge") {
         landPlunge(state, player, emit);
         landedPlunge = true;
@@ -401,6 +406,7 @@ export function stepPlayerCombat(
         c.chainLeft = 0;
         c.air = false;
         c.plunge = false;
+        player.gun.phase = "idle";
       } else if (
         body.y >= 0.45 &&
         c.stepTicks === 0 &&
@@ -430,6 +436,9 @@ export function stepPlayerCombat(
           c.airChains = 0;
           c.airDodges = 0;
           c.stepTicks = 12;
+          player.gun.phase = "idle";
+          player.gun.airShots = 0;
+          refillChamber(player, gameConfig.gun.stepRefill);
           if (stepTarget.y > 0) {
             stepTarget.juggleTicks = Math.max(stepTarget.juggleTicks, 18);
             stepTarget.vy = Math.max(stepTarget.vy, 1.8);
@@ -499,8 +508,18 @@ export function stepPlayerCombat(
           begin(state, player, chosen, chosenAir, maxAirHits, maxAirWhiffs);
         }
       }
-      if (c.phase === "idle") move(body, input.current, room, dt, targetFor(state, player.focus));
-      else if (c.phase === "startup") attack(state, player, room, emit);
+      if (c.phase === "idle") {
+        const shooting = player.gun.phase !== "idle" && body.y === 0;
+        const moveInput = shooting
+          ? {
+              ...input.current,
+              x: input.current.x * gameConfig.gun.strafeScale,
+              z: input.current.z * gameConfig.gun.strafeScale,
+            }
+          : input.current;
+        move(body, moveInput, room, dt, targetFor(state, player.focus));
+        if (player.gun.phase === "fire") body.yaw = player.gun.aimYaw;
+      } else if (c.phase === "startup") attack(state, player, room, emit);
       else if (c.phase === "plunge") c.frame++;
     }
   }

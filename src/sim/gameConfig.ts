@@ -19,7 +19,22 @@ export const gameConfig = {
     bounceVy: 8.4,
     airZipMinY: 0.6,
   },
-  combat: { chainTicks: 32, linkFromImpact: 6, guardTicks: 180 },
+  combat: {
+    chainTicks: 32,
+    linkFromImpact: 6,
+    guardTicks: 180,
+    killHitstop: 10,
+    killSlowTicks: 36,
+    killPush: 3.0,
+    killLiftVy: 4.8,
+  },
+  gun: {
+    meleeRefill: 2,
+    stepRefill: 2,
+    passiveDelayTicks: 45,
+    passiveIntervalTicks: 28,
+    strafeScale: 0.65,
+  },
   lockRange: 10,
   duel: {
     parryGrace: 8,

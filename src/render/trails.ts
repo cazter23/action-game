@@ -6,9 +6,11 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  PlaneGeometry,
   RingGeometry,
   type Scene,
   SRGBColorSpace,
+  Vector3,
 } from "three";
 import type { EventBus, GameEvents } from "../events";
 import type { Motion } from "../sim/movement";
@@ -316,16 +318,116 @@ export function createTrails(scene: Scene, bus: EventBus<GameEvents>) {
   let stepY = 0;
   let stepZ = 0;
 
+  // Pooled cyan-and-cream tracer beams + comic muzzle flash stars for gun shots.
+  const tracerGeom = new PlaneGeometry(1, 1);
+  const muzzleGeom = new RingGeometry(0.03, 0.22, 4);
+  const upAxis = new Vector3(0, 1, 0);
+  const shotDir = new Vector3();
+  type ActiveTracer = {
+    beamA: Mesh<PlaneGeometry, MeshBasicMaterial>;
+    beamB: Mesh<PlaneGeometry, MeshBasicMaterial>;
+    muzzle: Mesh<RingGeometry, MeshBasicMaterial>;
+    pivot: Group;
+    active: boolean;
+    tick: number;
+    duration: number;
+    heavy: boolean;
+    length: number;
+  };
+  const tracers: ActiveTracer[] = [];
+  for (let i = 0; i < 6; i++) {
+    const pivot = new Group();
+    pivot.visible = false;
+    const matA = new MeshBasicMaterial({
+      color: "#22ecff",
+      transparent: true,
+      opacity: 0,
+      side: DoubleSide,
+      depthWrite: false,
+    });
+    const matB = new MeshBasicMaterial({
+      color: "#fff4d0",
+      transparent: true,
+      opacity: 0,
+      side: DoubleSide,
+      depthWrite: false,
+    });
+    const beamA = new Mesh(tracerGeom, matA);
+    beamA.layers.set(1);
+    beamA.renderOrder = 6;
+    const beamB = new Mesh(tracerGeom, matB);
+    beamB.rotation.y = Math.PI / 2;
+    beamB.layers.set(1);
+    beamB.renderOrder = 7;
+    pivot.add(beamA, beamB);
+    scene.add(pivot);
+
+    const muzzleMat = new MeshBasicMaterial({
+      color: "#fff2c2",
+      transparent: true,
+      opacity: 0,
+      side: DoubleSide,
+      depthWrite: false,
+    });
+    const muzzle = new Mesh(muzzleGeom, muzzleMat);
+    muzzle.visible = false;
+    muzzle.layers.set(1);
+    muzzle.renderOrder = 8;
+    scene.add(muzzle);
+
+    tracers.push({
+      beamA,
+      beamB,
+      muzzle,
+      pivot,
+      active: false,
+      tick: -100,
+      duration: 6,
+      heavy: false,
+      length: 1,
+    });
+  }
+  let nextTracer = 0;
+
   const off = bus.on("sim", (event) => {
     if (event.type === "runEnded") {
       for (const entry of pool) {
         entry.active = false;
         entry.pivot.visible = false;
       }
+      for (const tr of tracers) {
+        tr.active = false;
+        tr.pivot.visible = false;
+        tr.muzzle.visible = false;
+      }
       shockTick = -100;
       shockwave.visible = false;
       stepRingTick = -100;
       stepRing.visible = false;
+      return;
+    }
+    if (event.type === "shot" && !event.dry) {
+      const tr = tracers[nextTracer];
+      nextTracer = (nextTracer + 1) % tracers.length;
+      if (!tr) return;
+      shotDir.set(event.toX - event.fromX, event.toY - event.fromY, event.toZ - event.fromZ);
+      const len = Math.max(0.25, shotDir.length());
+      shotDir.divideScalar(len);
+      tr.active = true;
+      tr.tick = event.tick;
+      tr.heavy = event.heavy;
+      tr.duration = event.heavy ? 9 : 6;
+      tr.length = len;
+      tr.pivot.position.set(
+        (event.fromX + event.toX) * 0.5,
+        (event.fromY + event.toY) * 0.5,
+        (event.fromZ + event.toZ) * 0.5,
+      );
+      tr.pivot.quaternion.setFromUnitVectors(upAxis, shotDir);
+      tr.beamA.material.color.set(event.heavy ? "#ff5a22" : "#22ecff");
+      tr.muzzle.position.set(event.fromX, event.fromY, event.fromZ);
+      tr.muzzle.rotation.set(0, Math.atan2(shotDir.x, shotDir.z), (event.tick % 4) * 0.4);
+      tr.muzzle.material.color.set(event.heavy ? "#ffcb42" : "#fff2c2");
       return;
     }
     if (event.type === "swing" && event.trail) {
@@ -349,7 +451,8 @@ export function createTrails(scene: Scene, bus: EventBus<GameEvents>) {
       return;
     }
     if (
-      (event.type === "bounce" || (event.type === "impact" && event.reaction === "slam")) &&
+      (event.type === "bounce" ||
+        (event.type === "impact" && (event.reaction === "slam" || event.kill))) &&
       event.tick !== shockTick
     ) {
       shockTick = event.tick;
@@ -414,17 +517,51 @@ export function createTrails(scene: Scene, bus: EventBus<GameEvents>) {
       } else {
         stepRing.visible = false;
       }
+
+      for (const tr of tracers) {
+        if (!tr.active) continue;
+        const age = tick - tr.tick;
+        const t = age / tr.duration;
+        if (t < 0 || t >= 1) {
+          tr.active = false;
+          tr.pivot.visible = false;
+          tr.muzzle.visible = false;
+          continue;
+        }
+        const width = (tr.heavy ? 0.12 : 0.072) * (1 - t * 0.65);
+        tr.pivot.visible = true;
+        tr.beamA.scale.set(width, tr.length, 1);
+        tr.beamB.scale.set(width * 0.55, tr.length, 1);
+        tr.beamA.material.opacity = (1 - t) ** 1.1;
+        tr.beamB.material.opacity = (1 - t) ** 1.05;
+        const muzzleT = age / (tr.heavy ? 5 : 3);
+        if (muzzleT < 1) {
+          tr.muzzle.visible = true;
+          const ms = (tr.heavy ? 1.55 : 0.95) * (0.7 + muzzleT * 0.8);
+          tr.muzzle.scale.setScalar(ms);
+          tr.muzzle.material.opacity = 1 - muzzleT;
+        } else {
+          tr.muzzle.visible = false;
+        }
+      }
     },
     dispose() {
       off();
       normalArc.dispose();
       wideArc.dispose();
       fullArc.dispose();
+      tracerGeom.dispose();
+      muzzleGeom.dispose();
       slashTexture.dispose();
       shockTexture.dispose();
       stepRing.geometry.dispose();
       stepRingMaterial.dispose();
       for (const entry of pool) entry.mesh.material.map = null;
+      for (const tr of tracers) {
+        tr.beamA.material.dispose();
+        tr.beamB.material.dispose();
+        tr.muzzle.material.dispose();
+      }
       shockMaterial.map = null;
     },
   };

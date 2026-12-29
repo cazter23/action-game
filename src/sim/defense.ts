@@ -53,6 +53,7 @@ export function enterDefense(
   p.combat.air = false;
   p.combat.plunge = false;
   p.combat.airHangTicks = 0;
+  p.gun.phase = "idle";
 }
 
 export function stepDefense(state: State, p: PlayerState, room: RoomDef) {
