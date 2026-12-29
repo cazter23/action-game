@@ -106,7 +106,7 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
       return;
     }
     if (event.type === "swing") {
-      if (event.slot === "blade") {
+      if (event.feel === "blade") {
         // Sharp metallic draw and high-passed air slice distinct from Bare Fists.
         transient(
           ctx,
@@ -138,11 +138,11 @@ export function subscribeAudio(bus: EventBus<GameEvents>, muted: boolean, signal
     lastImpactTick = event.tick;
     const power = event.force;
     const start = ctx.currentTime;
-    if (event.slot === "blade") {
+    if (event.feel === "blade") {
       const slam = event.reaction === "slam";
       const launch = event.reaction === "launch";
       const end = start + (slam ? 0.24 : 0.15) * power;
-      // Razor-sharp steel cut + high metallic ring (no blunt punch thump except Helm-Breaker slam).
+      // Razor-sharp steel cut + high metallic ring (no blunt punch thump except on slam).
       transient(ctx, noise, 5800, 2200, 0.18 * power, 0.001, 0.065);
       transient(
         ctx,

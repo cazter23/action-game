@@ -16,9 +16,12 @@ The debug overlay shows position, speed, world-space movement, held actions and 
 | `src/main.ts` | Own the fixed-step accumulator, ordered frame systems and teardown. |
 | `src/input.ts` | Sample KBM and standard gamepads into actions once per tick. |
 | `src/sim/game.ts` | Own run state, ordered step systems, RNG, reset and inspection snapshots. |
-| `src/sim/combat.ts` | Step fist attacks, hitstop, dummy guard and knockback. Emit impacts for audio and rendering. |
+| `src/sim/combat.ts` | Step melee attacks, plunges, and jump/Enemy Step. |
+| `src/sim/hits.ts` | Resolve hit shapes, vertical reactions, knockback, and impact events. |
 | `src/sim/targeting.ts` | Score assisted strikes, acquire a hard lock and cycle between practice targets. |
-| `src/sim/enemies/grunt.ts` | Run the single-opponent drill, attack reads, health, parry, dodge and slow-motion timing. |
+| `src/sim/defense.ts` | Own player parry, deflect, block, dodge and hurt state. |
+| `src/sim/physics.ts` | Step target vertical/knockback motion and capsule separation. |
+| `src/sim/enemies/grunt.ts` | Run the single-opponent drill, attack reads and health. |
 | `src/sim/movement.ts` | Integrate planar velocity, heading and distance. Slide the capsule footprint against solid boxes. |
 | `src/sim/weapons/` | Resolve slot indices, stats and granted abilities at run creation. |
 | `src/sim/stages.ts` | Store plain stage, room, prop and wave definitions in metres. |

@@ -7,7 +7,8 @@ import {
   type Scene,
 } from "three";
 import type { EventBus, GameEvents } from "../events";
-import { cueActive, type DefenseEvent } from "../sim/enemies/grunt";
+import type { DefenseEvent } from "../sim/defense";
+import { cueActive } from "../sim/enemies/grunt";
 import type { State } from "../sim/game";
 import { makeRogue } from "./rogue";
 

@@ -9,12 +9,11 @@ import {
   WebGLRenderer,
 } from "three";
 import type { EventBus, GameEvents } from "../events";
-import { activeTarget } from "../sim/enemies/grunt";
 import { type Game, HZ } from "../sim/game";
 import type { ActionInput } from "../sim/input";
 import { angleDelta, spawnMotion } from "../sim/movement";
 import type { RoomDef } from "../sim/stages";
-import { selectTarget, targetFor } from "../sim/targeting";
+import { activeTarget, selectTarget, targetFor } from "../sim/targeting";
 import { defaultLook, disposeScene } from "./assets";
 import { createCameraController } from "./camera";
 import { createCharacter } from "./character";

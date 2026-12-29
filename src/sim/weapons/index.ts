@@ -2,6 +2,12 @@ import { bareFists } from "./bareFists";
 import { katana } from "./katana";
 
 export type MeleeSlot = "fists" | "blade";
+export type WeaponSlot = "fists" | "blade" | "gun";
+export type HitFeel = "blunt" | "blade" | "shot";
+export type MoveAnim =
+  "strike" | "hook" | "heavy" | "slash" | "launch" | "spin" | "knee" | "airCross" | "slam";
+export type TrailStyle =
+  "slash" | "slashBack" | "spin" | "launch" | "slam" | "airSlash" | "airSlashBack" | "airFinish";
 export type HitReaction = "stagger" | "knockdown" | "launch" | "juggle" | "slam";
 export type HitShape =
   | { readonly kind: "capsule"; readonly reach: number; readonly radius: number }
@@ -20,6 +26,8 @@ export type MeleeMove = {
   readonly hitShape: HitShape;
   readonly reaction: HitReaction;
   readonly guardBreak?: boolean;
+  readonly anim?: MoveAnim;
+  readonly trail?: TrailStyle;
   readonly pushTicks?: number;
   readonly liftVy?: number;
   readonly airHangTicks?: number;
@@ -28,6 +36,7 @@ export type MeleeMove = {
 };
 export type MeleeWeapon = {
   readonly slot: MeleeSlot;
+  readonly feel: HitFeel;
   readonly name: string;
   readonly range: number;
   readonly standOff: number;
@@ -55,12 +64,12 @@ export function isMeleeWeapon(weapon: { readonly slot: string }): weapon is Mele
 export const WEAPONS = {
   bareFists,
   katana,
-  dualPistols: { slot: "gun", name: "Dual Pistols" },
+  dualPistols: { slot: "gun", feel: "shot", name: "Dual Pistols" },
 } as const;
 
 export type WeaponId = keyof typeof WEAPONS;
 export type WeaponDef = (typeof WEAPONS)[WeaponId];
-type Slot = (typeof WEAPONS)[WeaponId]["slot"];
+type Slot = WeaponSlot;
 type InSlot<S extends Slot> = {
   [Id in WeaponId]: (typeof WEAPONS)[Id]["slot"] extends S ? Id : never;
 }[WeaponId];

@@ -1,25 +1,10 @@
-import {
-  activeTarget,
-  type DefenseEvent,
-  frozen,
-  landTarget,
-  stepDefense,
-  stepGrunt,
-  strikeGrunt,
-  type TellEvent,
-} from "./enemies/grunt";
+import { type DefenseEvent, stepDefense } from "./defense";
+import type { TellEvent } from "./enemies/grunt";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
+import { applyHits, applyTargetReaction, type BounceEvent, collectHits, type Impact } from "./hits";
 import { consume } from "./input";
-import {
-  angleDelta,
-  capsuleHeight,
-  type Motion,
-  move,
-  slide,
-  stepVertical,
-  verticalHitRange,
-} from "./movement";
+import { angleDelta, move, slide, stepVertical, verticalHitRange } from "./movement";
 import type { RoomDef } from "./stages";
 import {
   liveTargets,
@@ -31,47 +16,34 @@ import {
 } from "./targeting";
 import {
   getActiveWeapon,
-  type HitReaction,
+  type HitFeel,
   type HitShape,
   isMeleeWeapon,
   type MeleeMove,
   type MeleeSlot,
   type MeleeWeapon,
   meleeSlots,
+  type TrailStyle,
+  type WeaponSlot,
 } from "./weapons";
 
-export type Impact = {
-  type: "impact";
-  tick: number;
-  playerId: number;
-  x: number;
-  y: number;
-  z: number;
-  heavy: boolean;
-  brokeGuard: boolean;
-  bounced?: boolean;
-  move: string;
-  slot: MeleeSlot;
-  reaction: HitReaction;
-  force: number;
-  side: number;
-  dx: number;
-  dz: number;
-};
+export { applyTargetReaction, collectHits, type Impact };
 
 export type CombatEvent =
   | TellEvent
   | DefenseEvent
   | Impact
+  | BounceEvent
   | { type: "enemyStep"; playerId: number; tick: number; x: number; y: number; z: number }
-  | { type: "bounce"; tick: number; x: number; z: number }
   | {
       type: "swing";
       playerId: number;
       heavy: boolean;
       air: boolean;
       tick: number;
-      slot: MeleeSlot;
+      slot: WeaponSlot;
+      feel: HitFeel;
+      trail?: TrailStyle;
       move: string;
     };
 
@@ -107,37 +79,6 @@ function activeMelee(player: PlayerState, slot: MeleeSlot = player.combat.slot):
   const weapon = getActiveWeapon(player, slot);
   if (!isMeleeWeapon(weapon)) throw new Error(`Weapon in slot "${slot}" is not melee`);
   return weapon;
-}
-
-export function collectHits(
-  body: Motion,
-  yaw: number,
-  shape: HitShape,
-  targets: readonly Target[],
-  primary: Target,
-): Target[] {
-  const fx = -Math.sin(yaw);
-  const fz = -Math.cos(yaw);
-  if (shape.kind === "capsule") {
-    if (!targets.includes(primary) || Math.abs(primary.y - body.y) >= verticalHitRange) return [];
-    const dx = primary.x - body.x;
-    const dz = primary.z - body.z;
-    const along = Math.max(0, Math.min(Math.max(0, shape.reach - shape.radius), dx * fx + dz * fz));
-    return Math.hypot(dx - fx * along, dz - fz * along) <= shape.radius ? [primary] : [];
-  }
-  const minDot = Math.cos(shape.halfAngle);
-  const hits: { target: Target; gap: number }[] = [];
-  for (const target of targets) {
-    if (Math.abs(target.y - body.y) >= verticalHitRange) continue;
-    const dx = target.x - body.x;
-    const dz = target.z - body.z;
-    const gap = Math.hypot(dx, dz);
-    if (gap > shape.reach) continue;
-    if (shape.halfAngle >= Math.PI || gap <= 0.65 || (dx * fx + dz * fz) / gap >= minDot)
-      hits.push({ target, gap });
-  }
-  hits.sort((a, b) => a.gap - b.gap || (a.target === primary ? -1 : b.target === primary ? 1 : 0));
-  return hits.map((entry) => entry.target);
 }
 
 function activeChain(weapon: MeleeWeapon, air: boolean) {
@@ -205,125 +146,6 @@ export function strike(player: PlayerState): MeleeMove {
   return player.combat.heavy ? { ...weapon.heavy, side: light.side } : light;
 }
 
-export function applyTargetReaction(
-  target: Target,
-  reaction: HitReaction,
-  liftVy?: number,
-  hangTicks?: number,
-  anchorY?: number,
-) {
-  const v = gameConfig.vertical;
-  if (reaction === "launch") {
-    target.vy = liftVy ?? v.launchVy;
-    target.juggleTicks = hangTicks ?? v.juggleTicks;
-    target.juggleCount = 0;
-    target.slammed = false;
-    target.launched = true;
-  } else if (reaction === "juggle") {
-    if (target.y > 0 || target.vy > 0) {
-      const scale = Math.max(0.55, 1 - target.juggleCount * 0.12);
-      const baseVy = (liftVy ?? v.juggleVy) * scale;
-      if (anchorY !== undefined) {
-        const bias = Math.max(-1.6, Math.min(2.2, (anchorY - target.y) * 3.0));
-        target.vy = Math.max(2.0, baseVy + bias);
-      } else {
-        target.vy = Math.max(target.vy, baseVy);
-      }
-      target.juggleTicks = hangTicks ?? v.juggleTicks;
-      target.juggleCount++;
-      target.slammed = false;
-    }
-  } else if (reaction === "slam") {
-    if (target.y > 0 || target.vy > 0) {
-      target.vy = liftVy ?? v.slamVy;
-      target.juggleTicks = 0;
-      target.slammed = true;
-    }
-  } else if (reaction === "knockdown" && (target.y > 0 || target.vy > 0)) {
-    target.juggleTicks = 0;
-    target.slammed = true;
-  } else if (reaction === "stagger" && (target.y > 0 || target.vy > 0)) {
-    const scale = Math.max(0.5, 1 - target.juggleCount * 0.15);
-    target.vy = Math.max(target.vy, v.juggleVy * 0.7 * scale);
-    target.juggleTicks = Math.max(target.juggleTicks, Math.round(v.juggleTicks * 0.65));
-    target.juggleCount++;
-    target.slammed = false;
-  }
-}
-
-function applyHits(
-  state: State,
-  player: PlayerState,
-  move: MeleeMove,
-  hits: readonly Target[],
-  emit: (event: CombatEvent) => void,
-  fallbackX: number,
-  fallbackZ: number,
-  bounce = false,
-) {
-  const { motion: body, combat: c } = player;
-  c.hit = true;
-  state.hitstop = move.stop;
-  const anchorY = body.y > 0.1 ? body.y : undefined;
-  for (const hit of hits) {
-    const grunt = hit === state.grunt ? state.grunt : null;
-    const willBounce = bounce && !hit.bounced && (!grunt || grunt.hp > move.damage);
-    if (grunt) strikeGrunt(grunt, move.damage, willBounce ? "launch" : move.reaction);
-    if (willBounce) {
-      hit.bounced = true;
-      hit.launched = true;
-      hit.slammed = false;
-      hit.vy = gameConfig.vertical.bounceVy;
-      hit.juggleTicks = 20;
-      hit.juggleCount = 0;
-      emit({ type: "bounce", tick: state.tick, x: hit.x, z: hit.z });
-    } else {
-      applyTargetReaction(hit, move.reaction, move.liftVy, move.airHangTicks, anchorY);
-      if (bounce && hit.y === 0) hit.bounced = false;
-    }
-    hit.hits++;
-    const brokeGuard = !grunt && !!move.guardBreak && !hit.guardDown;
-    if (!grunt && move.guardBreak) hit.guardDown = gameConfig.fists.guardTicks;
-    hit.twist = move.side * ("arc" in move ? 0.95 : 0.22 * move.force);
-    hit.recoilDuration = Math.round(14 * move.force);
-    hit.recoil = hit.recoilDuration;
-    hit.pushTicks = move.pushTicks ?? (c.heavy ? 24 : 8);
-    let dx = fallbackX,
-      dz = fallbackZ;
-    if (move.hitShape.kind === "arc") {
-      const tx = hit.x - body.x,
-        tz = hit.z - body.z;
-      const dist = Math.hypot(tx, tz);
-      if (dist >= 0.001) {
-        dx = tx / dist;
-        dz = tz / dist;
-      }
-    }
-    // Velocities in metres per tick, linearly damped to exactly the move distance.
-    const push = move.push * (!c.heavy && hit.guardDown ? 1.5 : 1);
-    hit.vx = (dx * 2 * push) / (hit.pushTicks + 1);
-    hit.vz = (dz * 2 * push) / (hit.pushTicks + 1);
-    emit({
-      type: "impact",
-      tick: state.tick,
-      playerId: player.id,
-      x: hit.x - dx * 0.3,
-      y: hit.y,
-      z: hit.z - dz * 0.3,
-      heavy: c.heavy,
-      brokeGuard,
-      bounced: willBounce,
-      move: move.name,
-      slot: c.slot,
-      reaction: move.reaction,
-      force: move.force,
-      side: move.side,
-      dx,
-      dz,
-    });
-  }
-}
-
 function landPlunge(state: State, player: PlayerState, emit: (event: CombatEvent) => void) {
   const { motion: body, combat: c } = player;
   const weapon = activeMelee(player);
@@ -360,7 +182,17 @@ function landPlunge(state: State, player: PlayerState, emit: (event: CombatEvent
     }
     return;
   }
-  applyHits(state, player, move, hits, emit, -Math.sin(c.yaw), -Math.cos(c.yaw), !!airHeavy.bounce);
+  applyHits(
+    state,
+    player,
+    move,
+    hits,
+    emit,
+    -Math.sin(c.yaw),
+    -Math.cos(c.yaw),
+    weapon.feel,
+    !!airHeavy.bounce,
+  );
   for (const t of targets) {
     if (t.y === 0 && t.vy <= 0) {
       t.bounced = false;
@@ -444,6 +276,8 @@ function attack(
       heavy: c.heavy,
       air: c.air,
       slot: c.slot,
+      feel: weapon.feel,
+      ...(move.trail ? { trail: move.trail } : {}),
       move: move.name,
     });
   }
@@ -475,8 +309,8 @@ function attack(
     }
   }
   if (hits.length) {
-    c.chainLeft = c.heavy || finishedAirChain ? 0 : gameConfig.fists.chainTicks;
-    applyHits(state, player, move, hits, emit, x, z);
+    c.chainLeft = c.heavy || finishedAirChain ? 0 : gameConfig.combat.chainTicks;
+    applyHits(state, player, move, hits, emit, x, z, weapon.feel);
   }
   if (
     !c.air &&
@@ -492,59 +326,13 @@ function attack(
   }
 }
 
-export function stepCombat(
+export function stepPlayerCombat(
   state: State,
   room: RoomDef,
   emit: (event: CombatEvent) => void,
   dt: number,
 ) {
-  if (state.hitstop > 0) {
-    state.hitstop--;
-    return;
-  }
-  if (state.slow > 0) {
-    const skip = frozen(state);
-    state.slow--;
-    if (skip) return;
-  }
   const targets = liveTargets(state);
-  for (const player of state.players) {
-    if (player.combat.phase !== "plunge") continue;
-    const airHeavy = activeMelee(player).airHeavy;
-    if (!airHeavy) continue;
-    const body = player.motion;
-    for (const target of targets) {
-      if (
-        target.y > 0 &&
-        Math.abs(target.y - body.y) < verticalHitRange &&
-        Math.hypot(target.x - body.x, target.z - body.z) <= 1.6
-      ) {
-        target.vy = Math.min(target.vy, -airHeavy.plungeSpeed);
-        target.juggleTicks = 0;
-        target.slammed = true;
-        target.dragged = true;
-      }
-    }
-  }
-  if (!state.players.some((p) => p.combat.phase === "plunge")) {
-    for (const target of targets) target.dragged = false;
-  }
-  for (const target of targets) {
-    const wasAirborne = target.y > 0 || target.vy > 0;
-    const gravity =
-      target.juggleTicks > 0 ? gameConfig.vertical.juggleGravity : gameConfig.vertical.gravity;
-    if (target.juggleTicks > 0) target.juggleTicks--;
-    const grounded = stepVertical(target, dt, gravity);
-    if (wasAirborne && grounded) landTarget(state, target);
-    if (target.guardDown) target.guardDown--;
-    if (target.recoil) target.recoil--;
-    if (target.pushTicks) {
-      slide(target, room, target.vx, target.vz);
-      const damping = 1 - 1 / target.pushTicks--;
-      target.vx *= damping;
-      target.vz *= damping;
-    }
-  }
   for (const player of state.players) {
     const { combat: c, motion: body, input } = player;
     const wasAirborne = body.y > 0 || body.vy > 0 || c.phase === "plunge";
@@ -659,7 +447,7 @@ export function stepCombat(
       const launchedGround = !c.air && c.hit && strike(player).reaction === "launch";
       const canLinkSame =
         c.phase === "recovery" &&
-        ((c.hit && !c.heavy && c.frame + strike(player).stop >= gameConfig.fists.linkFromImpact) ||
+        ((c.hit && !c.heavy && c.frame + strike(player).stop >= gameConfig.combat.linkFromImpact) ||
           (!c.air && c.heavy && body.y > 0.1));
       const canSwitch =
         c.phase === "recovery" &&
@@ -714,35 +502,6 @@ export function stepCombat(
       if (c.phase === "idle") move(body, input.current, room, dt, targetFor(state, player.focus));
       else if (c.phase === "startup") attack(state, player, room, emit);
       else if (c.phase === "plunge") c.frame++;
-    }
-  }
-  stepGrunt(state, room, emit);
-  // Keep the optional training bag from occupying the opponent's space.
-  if (state.extra) {
-    const primary = activeTarget(state);
-    if (Math.abs(state.extra.y - primary.y) < capsuleHeight) {
-      const x = state.extra.x - primary.x,
-        z = state.extra.z - primary.z;
-      const gap = Math.hypot(x, z);
-      if (gap < 0.88) {
-        const nx = gap ? x / gap : 1,
-          nz = gap ? z / gap : 0;
-        slide(state.extra, room, nx * (0.88 - gap), nz * (0.88 - gap));
-        const left = 0.88 - Math.hypot(state.extra.x - primary.x, state.extra.z - primary.z);
-        if (left > 0) slide(primary, room, -nx * left, -nz * left);
-      }
-    }
-  }
-  for (const player of state.players) {
-    const body = player.motion;
-    if (!player.defense.hp || state.grunt?.hp === 0) body.locked = false;
-    for (const target of targets) {
-      const x = body.x - target.x,
-        z = body.z - target.z;
-      const gap = Math.hypot(x, z);
-      if (gap < 0.78 && gap > 0 && Math.abs(body.y - target.y) < capsuleHeight)
-        slide(body, room, x * (0.78 / gap - 1), z * (0.78 / gap - 1));
-      if (target !== state.grunt) target.yaw = Math.atan2(x, z);
     }
   }
 }

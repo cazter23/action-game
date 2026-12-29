@@ -34,3 +34,52 @@ test.each(files)("%s uses only sim imports, seeded randomness and no browser glo
   }
   expect(violations).toEqual([]);
 });
+
+test("src/sim runtime imports form an acyclic DAG", () => {
+  const graph = new Map<string, string[]>();
+  const resolveSim = (fromFile: string, specifier: string) => {
+    const base = resolve(fromFile, "..", specifier);
+    for (const candidate of [`${base}.ts`, resolve(base, "index.ts")]) {
+      if (files.some((f) => resolve(root, f) === candidate)) return candidate;
+    }
+    return null;
+  };
+  for (const file of files) {
+    const path = resolve(root, file);
+    const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+    const deps: string[] = [];
+    for (const stmt of source.statements) {
+      if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+      const clause = stmt.importClause;
+      if (clause?.isTypeOnly) continue;
+      const hasRuntimeBinding =
+        !clause ||
+        !!clause.name ||
+        (clause.namedBindings &&
+          (ts.isNamespaceImport(clause.namedBindings) ||
+            clause.namedBindings.elements.some((el) => !el.isTypeOnly)));
+      if (!hasRuntimeBinding) continue;
+      const target = resolveSim(path, stmt.moduleSpecifier.text);
+      if (target) deps.push(target);
+    }
+    graph.set(path, deps);
+  }
+  const state = new Map<string, "visiting" | "done">();
+  const cycles: string[] = [];
+  function dfs(node: string, stack: string[]) {
+    state.set(node, "visiting");
+    for (const next of graph.get(node) ?? []) {
+      const idx = stack.indexOf(next);
+      if (idx !== -1) {
+        cycles.push([...stack.slice(idx), next].map((p) => p.slice(root.length + 1)).join(" -> "));
+      } else if (!state.has(next)) {
+        dfs(next, [...stack, next]);
+      }
+    }
+    state.set(node, "done");
+  }
+  for (const node of graph.keys()) {
+    if (!state.has(node)) dfs(node, [node]);
+  }
+  expect(cycles).toEqual([]);
+});

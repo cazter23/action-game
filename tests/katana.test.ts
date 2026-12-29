@@ -355,8 +355,8 @@ test("Helm-Breaker commits at airHold (11), plunges, hits 360-degree radial targ
   expect(
     hits.every((h) => h.move === "Helm-Breaker" && h.reaction === "slam" && h.brokeGuard),
   ).toBe(true);
-  expect(dummy.guardDown).toBe(gameConfig.fists.guardTicks);
-  expect(extra.guardDown).toBe(gameConfig.fists.guardTicks);
+  expect(dummy.guardDown).toBe(gameConfig.combat.guardTicks);
+  expect(extra.guardDown).toBe(gameConfig.combat.guardTicks);
 
   // Landing recovery finishes after hitstop (8) + landingRecovery (15) ticks.
   advance(katana.airHeavy.stop + katana.airHeavy.landingRecovery - 1);
@@ -662,4 +662,40 @@ test("Meteor Drop triggers a 1-per-combo Floor Bounce and cannot bounce-loop inf
   expect(hits.at(-1)).toMatchObject({ move: "Meteor Drop", bounced: false });
   expect(grunt.phase).toBe("down");
   expect(grunt.bounced).toBe(false);
+});
+
+test("events carry semantic feel and trail tags for fists and katana", () => {
+  const { game, hits, swings, advance } = setup();
+  game.step([tapFists]);
+  advance(5);
+  expect(swings.at(-1)).toMatchObject({ slot: "fists", feel: "blunt", move: "Jab" });
+  expect(swings.at(-1)?.trail).toBeUndefined();
+  expect(hits.at(-1)).toMatchObject({ slot: "fists", feel: "blunt", move: "Jab" });
+
+  game.step([tapBlade]);
+  advance(13);
+  expect(swings.at(-1)).toMatchObject({
+    slot: "blade",
+    feel: "blade",
+    trail: "slash",
+    move: "Draw Cut",
+  });
+  expect(hits.at(-1)).toMatchObject({ slot: "blade", feel: "blade", move: "Draw Cut" });
+
+  // Heavy launch carries blade feel and launch trail.
+  advance(20);
+  game.step([pressHoldBlade]);
+  for (let i = 0; i < 16; i++) game.step([holdBlade]);
+  expect(swings.at(-1)).toMatchObject({
+    slot: "blade",
+    feel: "blade",
+    trail: "launch",
+    move: "Rising Cut",
+  });
+  expect(hits.at(-1)).toMatchObject({
+    slot: "blade",
+    feel: "blade",
+    reaction: "launch",
+    move: "Rising Cut",
+  });
 });

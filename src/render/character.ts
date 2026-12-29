@@ -41,7 +41,7 @@ export function createCharacter(scene: Scene): CharacterRig {
       if (sheathedHilt) sheathedHilt.visible = !drawn;
       const recovering = c.phase === "recovery";
       const plunging = c.phase === "plunge";
-      const hook = "arc" in move;
+      const hook = move.anim === "hook" || move.anim === "airCross";
       const isLaunch = isBlade && move.reaction === "launch";
       const chargeFrame = c.phase === "startup" ? c.frame + c.holdBonus : c.frame;
       const activeFrame = c.heavy ? chargeFrame : c.frame;
@@ -52,11 +52,11 @@ export function createCharacter(scene: Scene): CharacterRig {
       const launchPose = isLaunch ? 1 : launchCoil;
       const isSlam = isBlade && (plunging || (c.air && c.heavy));
       const isFistSlam = !isBlade && c.slot === "fists" && (plunging || (c.air && c.heavy));
-      const isAirKnee = !isBlade && c.air && c.phase !== "idle" && move.name === "Air Knee";
-      const isMeteorCross = !isBlade && c.air && c.phase !== "idle" && move.name === "Meteor Cross";
+      const isAirKnee = !isBlade && c.air && c.phase !== "idle" && move.anim === "knee";
+      const isMeteorCross = !isBlade && c.air && c.phase !== "idle" && move.anim === "airCross";
       const isStep = c.phase === "idle" && c.stepTicks > 0 && body.y > 0.1;
       const stepPop = isStep ? Math.sin((c.stepTicks / 12) * Math.PI) : 0;
-      const isSpin = isBlade && move.name === "Iai Sweep";
+      const isSpin = isBlade && move.anim === "spin";
       const force = move.force;
       const side = move.side;
       // Keep the hips loaded through contact. Let the shoulder pass the
@@ -190,7 +190,7 @@ export function createCharacter(scene: Scene): CharacterRig {
         const spread = Math.atan2(dx, down);
         const bend = Math.acos(Math.min(1, Math.hypot(dx, down, dz) / 0.88));
         const hip = Math.atan2(-dz, Math.hypot(dx, down)) + bend;
-        // Blend into an athletic mid-air knee tuck while airborne (plus Air Knee & Enemy Step kicks).
+        // Blend into an athletic mid-air knee tuck while airborne (plus knee strikes & Enemy Step kicks).
         let airHip = s > 0 ? 0.92 : 0.32;
         let airShin = s > 0 ? -1.42 : -0.78;
         if (isAirKnee) {

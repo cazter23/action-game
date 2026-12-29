@@ -1,4 +1,5 @@
-import { cueActive, parryGrade } from "../sim/enemies/grunt";
+import { parryGrade } from "../sim/defense";
+import { cueActive } from "../sim/enemies/grunt";
 import type { Game } from "../sim/game";
 import { gameConfig } from "../sim/gameConfig";
 

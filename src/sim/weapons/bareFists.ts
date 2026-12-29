@@ -2,6 +2,7 @@ import type { MeleeWeapon } from "./index";
 
 export const bareFists = {
   slot: "fists",
+  feel: "blunt",
   name: "Bare Fists",
   range: 6,
   standOff: 1.02,
@@ -35,6 +36,7 @@ export const bareFists = {
     },
     {
       name: "Hook",
+      anim: "hook",
       damage: 19,
       arc: true,
       side: -1,
@@ -49,6 +51,7 @@ export const bareFists = {
   ],
   heavy: {
     name: "Breaker",
+    anim: "heavy",
     damage: 32,
     startup: 18,
     recovery: 18,
@@ -79,6 +82,7 @@ export const bareFists = {
     },
     {
       name: "Air Knee",
+      anim: "knee",
       damage: 13,
       side: 1,
       startup: 6,
@@ -95,6 +99,7 @@ export const bareFists = {
     },
     {
       name: "Meteor Cross",
+      anim: "airCross",
       damage: 21,
       side: -1,
       arc: true,
@@ -112,6 +117,7 @@ export const bareFists = {
   ],
   airHeavy: {
     name: "Meteor Drop",
+    anim: "slam",
     damage: 22,
     startup: 13,
     recovery: 14,

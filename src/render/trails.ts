@@ -12,6 +12,7 @@ import {
 } from "three";
 import type { EventBus, GameEvents } from "../events";
 import type { Motion } from "../sim/movement";
+import type { TrailStyle } from "../sim/weapons";
 
 function paintSlashTexture() {
   const canvas = document.createElement("canvas");
@@ -144,102 +145,88 @@ type TrailSpec = {
   sweep: number;
 };
 
-function specForMove(move: string, heavy: boolean, air: boolean): TrailSpec {
-  if (move === "Rising Cut") {
-    return {
-      radius: 2.65,
-      roll: Math.PI * 0.48,
-      pitch: -0.18,
-      flip: 1,
-      duration: 13,
-      yOffset: 1.18,
-      arc: "wide",
-      sweep: 0.85,
-    };
-  }
-  if (move === "Helm-Breaker") {
-    return {
-      radius: 2.65,
-      roll: -Math.PI * 0.48,
-      pitch: 0.25,
-      flip: 1,
-      duration: 13,
-      yOffset: 1.15,
-      arc: "wide",
-      sweep: 0.8,
-    };
-  }
-  if (move === "Iai Sweep") {
-    return {
-      radius: 3.15,
-      roll: 0.08,
-      pitch: 0,
-      flip: 1,
-      duration: 14,
-      yOffset: 1.12,
-      arc: "full",
-      sweep: 1.85,
-    };
-  }
-  if (move === "Cross Cut") {
-    return {
-      radius: 2.9,
-      roll: -0.26,
-      pitch: 0.05,
-      flip: -1,
-      duration: 10,
-      yOffset: 1.15,
-      arc: "wide",
-      sweep: 0.78,
-    };
-  }
-  if (move === "Air Slash I") {
-    return {
-      radius: 2.55,
-      roll: 0.42,
-      pitch: 0.08,
-      flip: 1,
-      duration: 9,
-      yOffset: 1.12,
-      arc: "normal",
-      sweep: 0.68,
-    };
-  }
-  if (move === "Air Slash II") {
-    return {
-      radius: 2.65,
-      roll: -0.46,
-      pitch: -0.08,
-      flip: -1,
-      duration: 9,
-      yOffset: 1.15,
-      arc: "normal",
-      sweep: 0.72,
-    };
-  }
-  if (move === "Air Finisher") {
-    return {
-      radius: 2.9,
-      roll: 0.6,
-      pitch: 0.12,
-      flip: 1,
-      duration: 12,
-      yOffset: 1.15,
-      arc: "wide",
-      sweep: 0.95,
-    };
-  }
-  return {
-    radius: heavy ? 2.75 : 2.8,
-    roll: air ? 0.35 : 0.2,
+const TRAIL_SPECS: Record<TrailStyle, TrailSpec> = {
+  slash: {
+    radius: 2.8,
+    roll: 0.2,
     pitch: 0.04,
     flip: 1,
-    duration: heavy ? 12 : 10,
+    duration: 10,
     yOffset: 1.12,
-    arc: heavy ? "wide" : "normal",
+    arc: "normal",
     sweep: 0.75,
-  };
-}
+  },
+  slashBack: {
+    radius: 2.9,
+    roll: -0.26,
+    pitch: 0.05,
+    flip: -1,
+    duration: 10,
+    yOffset: 1.15,
+    arc: "wide",
+    sweep: 0.78,
+  },
+  spin: {
+    radius: 3.15,
+    roll: 0.08,
+    pitch: 0,
+    flip: 1,
+    duration: 14,
+    yOffset: 1.12,
+    arc: "full",
+    sweep: 1.85,
+  },
+  launch: {
+    radius: 2.65,
+    roll: Math.PI * 0.48,
+    pitch: -0.18,
+    flip: 1,
+    duration: 13,
+    yOffset: 1.18,
+    arc: "wide",
+    sweep: 0.85,
+  },
+  slam: {
+    radius: 2.65,
+    roll: -Math.PI * 0.48,
+    pitch: 0.25,
+    flip: 1,
+    duration: 13,
+    yOffset: 1.15,
+    arc: "wide",
+    sweep: 0.8,
+  },
+  airSlash: {
+    radius: 2.55,
+    roll: 0.42,
+    pitch: 0.08,
+    flip: 1,
+    duration: 9,
+    yOffset: 1.12,
+    arc: "normal",
+    sweep: 0.68,
+  },
+  airSlashBack: {
+    radius: 2.65,
+    roll: -0.46,
+    pitch: -0.08,
+    flip: -1,
+    duration: 9,
+    yOffset: 1.15,
+    arc: "normal",
+    sweep: 0.72,
+  },
+  airFinish: {
+    radius: 2.9,
+    roll: 0.6,
+    pitch: 0.12,
+    flip: 1,
+    duration: 12,
+    yOffset: 1.15,
+    arc: "wide",
+    sweep: 0.95,
+  },
+};
 
 type ActiveTrail = {
   pivot: Group;
@@ -283,7 +270,7 @@ export function createTrails(scene: Scene, bus: EventBus<GameEvents>) {
       active: false,
       anchored: false,
       tick: 0,
-      spec: specForMove("Draw Cut", false, false),
+      spec: TRAIL_SPECS.slash,
       yaw: 0,
       x: 0,
       y: 0,
@@ -341,11 +328,11 @@ export function createTrails(scene: Scene, bus: EventBus<GameEvents>) {
       stepRing.visible = false;
       return;
     }
-    if (event.type === "swing" && event.slot === "blade") {
+    if (event.type === "swing" && event.trail) {
       const entry = pool[nextSlot];
       nextSlot = (nextSlot + 1) % pool.length;
       if (!entry) return;
-      const spec = specForMove(event.move, event.heavy, event.air);
+      const spec = TRAIL_SPECS[event.trail];
       entry.active = true;
       entry.anchored = false;
       entry.tick = event.tick;

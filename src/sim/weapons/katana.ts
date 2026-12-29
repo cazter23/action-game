@@ -2,6 +2,7 @@ import type { MeleeWeapon } from "./index";
 
 export const katana = {
   slot: "blade",
+  feel: "blade",
   name: "Katana",
   range: 3.8,
   standOff: 1.85,
@@ -11,6 +12,8 @@ export const katana = {
   chain: [
     {
       name: "Draw Cut",
+      anim: "slash",
+      trail: "slash",
       damage: 10,
       side: 1,
       startup: 7,
@@ -24,6 +27,8 @@ export const katana = {
     },
     {
       name: "Cross Cut",
+      anim: "slash",
+      trail: "slashBack",
       damage: 13,
       side: -1,
       startup: 7,
@@ -37,6 +42,8 @@ export const katana = {
     },
     {
       name: "Iai Sweep",
+      anim: "spin",
+      trail: "spin",
       damage: 20,
       side: 1,
       arc: true,
@@ -52,6 +59,8 @@ export const katana = {
   ],
   heavy: {
     name: "Rising Cut",
+    anim: "launch",
+    trail: "launch",
     damage: 18,
     startup: 13,
     recovery: 15,
@@ -67,6 +76,8 @@ export const katana = {
   airChain: [
     {
       name: "Air Slash I",
+      anim: "slash",
+      trail: "airSlash",
       damage: 12,
       side: 1,
       startup: 6,
@@ -83,6 +94,8 @@ export const katana = {
     },
     {
       name: "Air Slash II",
+      anim: "slash",
+      trail: "airSlashBack",
       damage: 15,
       side: -1,
       startup: 6,
@@ -99,6 +112,8 @@ export const katana = {
     },
     {
       name: "Air Finisher",
+      anim: "slash",
+      trail: "airFinish",
       damage: 24,
       side: 1,
       arc: true,
@@ -115,6 +130,8 @@ export const katana = {
   ],
   airHeavy: {
     name: "Helm-Breaker",
+    anim: "slam",
+    trail: "slam",
     damage: 28,
     startup: 14,
     recovery: 15,

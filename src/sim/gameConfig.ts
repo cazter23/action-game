@@ -19,7 +19,7 @@ export const gameConfig = {
     bounceVy: 8.4,
     airZipMinY: 0.6,
   },
-  fists: { chainTicks: 32, linkFromImpact: 6, guardTicks: 180 },
+  combat: { chainTicks: 32, linkFromImpact: 6, guardTicks: 180 },
   lockRange: 10,
   duel: {
     parryGrace: 8,

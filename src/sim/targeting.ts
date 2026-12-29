@@ -1,4 +1,3 @@
-import { activeTarget } from "./enemies/grunt";
 import type { PlayerState, State } from "./game";
 import { gameConfig } from "./gameConfig";
 import { consume } from "./input";
@@ -6,6 +5,9 @@ import { getActiveWeapon } from "./weapons";
 
 export type TargetId = "primary" | "extra";
 export type Target = State["dummy"] | NonNullable<State["grunt"]>;
+export function activeTarget(state: State) {
+  return state.grunt ?? state.dummy;
+}
 export function liveTargets(state: State): Target[] {
   return state.extra ? [activeTarget(state), state.extra] : [activeTarget(state)];
 }

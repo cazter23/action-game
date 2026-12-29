@@ -1,8 +1,10 @@
-import { type CombatEvent, spawnCombat, stepCombat } from "./combat";
-import { frozen, type Opponent, spawnDefense, spawnGrunt, spawnTarget } from "./enemies/grunt";
+import { type CombatEvent, spawnCombat, stepPlayerCombat } from "./combat";
+import { spawnDefense } from "./defense";
+import { type Opponent, spawnGrunt, spawnTarget, stepGrunt } from "./enemies/grunt";
 import { gameConfig } from "./gameConfig";
 import { type ActionInput, type BufferedInput, bufferInput, neutral } from "./input";
 import { type Motion, spawnMotion } from "./movement";
+import { stepSeparation, stepTargetPhysics } from "./physics";
 import { dojo, type RoomDef, type StageDef } from "./stages";
 import type { TargetId } from "./targeting";
 import {
@@ -75,27 +77,35 @@ type System = (
   room: RoomDef,
 ) => void;
 
-const stepSystems: System[] = [
-  (state, inputs, emit) => {
-    for (const player of state.players) {
-      const input = inputs[player.id] ?? neutral;
-      // A directional tap during hitstop keeps its world-space heading on release.
-      if (
-        meleeSlots.some(
-          (slot) => input.pressed.includes(slot) && isMeleeWeapon(getActiveWeapon(player, slot)),
-        )
-      ) {
-        player.combat.intent.x = input.x;
-        player.combat.intent.z = input.z;
-      }
-      // Unlock even on ticks where hitstop or Slip-Time pauses combat.
-      if (!input.held.includes("focus")) player.motion.locked = false;
-      bufferInput(player.input, input, state.tick, gameConfig.bufferTicks, frozen(state));
-      for (const action of input.pressed)
-        emit({ type: "actionPressed", playerId: player.id, action, tick: state.tick });
+export function frozen(state: State) {
+  return state.hitstop > 0 || (state.slow > 0 && state.slow % 3 !== 0);
+}
+
+const bufferInputs: System = (state, inputs, emit) => {
+  for (const player of state.players) {
+    const input = inputs[player.id] ?? neutral;
+    // A directional tap during hitstop keeps its world-space heading on release.
+    if (
+      meleeSlots.some(
+        (slot) => input.pressed.includes(slot) && isMeleeWeapon(getActiveWeapon(player, slot)),
+      )
+    ) {
+      player.combat.intent.x = input.x;
+      player.combat.intent.z = input.z;
     }
-  },
-  (state, _inputs, emit, room) => stepCombat(state, room, emit, 1 / HZ),
+    // Unlock even on ticks where hitstop or Slip-Time pauses combat.
+    if (!input.held.includes("focus")) player.motion.locked = false;
+    bufferInput(player.input, input, state.tick, gameConfig.bufferTicks, frozen(state));
+    for (const action of input.pressed)
+      emit({ type: "actionPressed", playerId: player.id, action, tick: state.tick });
+  }
+};
+
+const stepSystems: System[] = [
+  (state, _inputs, _emit, room) => stepTargetPhysics(state, room, 1 / HZ),
+  (state, _inputs, emit, room) => stepPlayerCombat(state, room, emit, 1 / HZ),
+  (state, _inputs, emit, room) => stepGrunt(state, room, emit),
+  (state, _inputs, _emit, room) => stepSeparation(state, room),
 ];
 
 // A new field must declare both its initial value and its snapshot representation.
@@ -166,6 +176,16 @@ export function createGame(options: GameOptions = {}, emit: (event: SimEvent) =>
     },
     step(inputsByPlayer: readonly ActionInput[]) {
       state.tick++;
+      bufferInputs(state, inputsByPlayer, emit, stage.rooms[0]);
+      if (state.hitstop > 0) {
+        state.hitstop--;
+        return;
+      }
+      if (state.slow > 0) {
+        const skip = frozen(state);
+        state.slow--;
+        if (skip) return;
+      }
       for (const system of stepSystems) system(state, inputsByPlayer, emit, stage.rooms[0]);
     },
     snapshot() {

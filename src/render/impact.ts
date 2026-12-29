@@ -119,7 +119,7 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
   function pickTexture(event: Impact) {
     if (event.bounced) return textures.bounce;
     if (event.brokeGuard) return textures.break;
-    if (event.slot === "blade") {
+    if (event.feel === "blade") {
       if (event.reaction === "launch") return textures.rise;
       if (event.reaction === "slam" || event.heavy || event.force >= 1.25) return textures.cleave;
       return textures.slash;
@@ -132,7 +132,7 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
     if (event.type !== "impact") return;
     if (hit && hit.tick === event.tick && (!event.brokeGuard || hit.brokeGuard)) return;
     hit = event;
-    const accent = event.slot === "blade" ? vermilion : gold;
+    const accent = event.feel === "blade" ? vermilion : gold;
     for (let i = 0; i < streakLines.length; i++) {
       const line = streakLines[i];
       if (line) line.material = i % 3 ? black : accent;
@@ -144,7 +144,7 @@ export function createImpact(scene: Scene, bus: EventBus<GameEvents>) {
     draw(camera: PerspectiveCamera, tick: number) {
       streaks.visible = slashCuts.visible = burst.visible = false;
       if (!hit) return;
-      const isBlade = hit.slot === "blade";
+      const isBlade = hit.feel === "blade";
       const strong = hit.heavy || hit.force >= 1.25;
       const age = tick - hit.tick;
       const t = age / (strong ? 16 : isBlade ? 9 : 11);
