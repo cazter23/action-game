@@ -22,6 +22,7 @@ export const gameConfig = {
     chainTicks: 32,
     maxStep: 1.6, // metres per tick
     maxZipStep: 1.85,
+    softZipRange: 8,
     linkFromImpact: 6,
     guardTicks: 180,
     killHitstop: 10,
@@ -38,7 +39,7 @@ export const gameConfig = {
     drawnTicks: 96,
     aimTicks: 30,
   },
-  lockRange: 10,
+  lockRange: 14,
   duel: {
     parryGrace: 8,
     blockGrace: 6,

@@ -81,9 +81,9 @@ test("3-hit Katana wide sweep chains Draw Cut -> Cross Cut -> Iai Sweep and clea
 
 test("Katana has shorter lunge, wider mid-range reach, and forward slash glide vs Bare Fists", () => {
   const { game, player, hits, advance } = setup();
-  // At 5m, Bare Fists lunges and hits (range 6), while Katana does NOT magnet-lunge (range 3.8).
+  // A neutral tap at 5m is outside the Katana's lunge range without directional zip assist.
   player.motion.z = 5;
-  game.step([{ ...tapBlade, z: -1 }]);
+  game.step([tapBlade]);
   advance(6);
   expect(hits).toHaveLength(0);
   // Untargeted Draw Cut still glides forward by its stepForward (0.55m).

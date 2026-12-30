@@ -55,6 +55,7 @@ export function enterDefense(
   if (action === "hurt" || action === "down" || action === "out") resetCombo(p);
   p.combat.air = false;
   p.combat.plunge = false;
+  p.combat.zip = "none";
   p.combat.airHangTicks = 0;
   p.gun.phase = "idle";
 }

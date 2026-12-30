@@ -267,7 +267,10 @@ export function stepGuns(state: State, emit: (event: ShotEvent | Impact) => void
           dry: true,
         });
       } else {
-        if (c.phase === "recovery") c.phase = "idle";
+        if (c.phase === "recovery") {
+          c.phase = "idle";
+          c.zip = "none";
+        }
         gun.phase = "charge";
         gun.frame = 0;
         gun.heavy = false;

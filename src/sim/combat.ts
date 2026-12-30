@@ -73,6 +73,7 @@ export function spawnCombat() {
     yaw: 0,
     travel: 0,
     tracking: false,
+    zip: "none" as "none" | "pending" | "rushing",
     intent: { x: 0, z: 0 },
     target: "primary" as TargetId,
     hit: false,
@@ -135,23 +136,53 @@ function begin(
   const holdLimit = airborne ? (weapon.airHold ?? weapon.hold) : weapon.hold;
   const preHeld = Math.max(0, (player.input.heldTicks[slot] ?? 1) - 1);
   c.holdBonus = Math.min(4, Math.max(0, holdLimit - 3), preHeld);
+  const directed = Math.hypot(current.x, current.z) > 0.1;
+  const followShot = !directed && c.combo.lastSlot === "gun" && c.combo.target !== null;
+  const zipRange =
+    !airborne && weapon.groundZip
+      ? body.locked || followShot
+        ? gameConfig.lockRange
+        : directed
+          ? gameConfig.combat.softZipRange
+          : 0
+      : 0;
   const picked = body.locked
     ? player.focus
-    : selectTarget(state, player, false, current, weapon.range);
+    : followShot && zipRange
+      ? selectTarget(state, player, false, current, zipRange)
+      : (selectTarget(state, player, false, current, weapon.range) ??
+        (zipRange > weapon.range ? selectTarget(state, player, false, current, zipRange) : null));
   c.target = picked ?? "primary";
   const target = targetFor(state, c.target);
   const x = target.x - body.x,
     z = target.z - body.z;
   const gap = Math.hypot(x, z);
-  const directed = Math.hypot(current.x, current.z) > 0.1;
   const intent = directed ? Math.atan2(-current.x, -current.z) : body.yaw;
   const aim = Math.atan2(-x, -z);
   const acquire =
     picked !== null &&
     gap <= (airborne && body.locked && weapon.airZip ? gameConfig.lockRange : weapon.range) &&
     !(target === state.grunt && state.grunt.phase === "down");
+  const airLongZip =
+    airborne &&
+    acquire &&
+    !!weapon.airZip &&
+    !!weapon.groundZip &&
+    isAirborne(target) &&
+    Math.max(0, gap - weapon.standOff) >
+      (chain[c.index] ?? chain[0]).startup * gameConfig.combat.maxZipStep;
+  c.zip = airLongZip
+    ? "rushing"
+    : picked !== null &&
+        (body.locked || directed || picked === c.combo.target) &&
+        gap > weapon.range &&
+        gap <= zipRange &&
+        !isAirborne(target) &&
+        !(target === state.grunt && state.grunt.phase === "down")
+      ? "pending"
+      : "none";
   c.tracking = acquire;
-  c.yaw = acquire ? aim : intent;
+  c.yaw = acquire || c.zip === "pending" ? aim : intent;
   c.travel = (chain[c.index] ?? chain[0]).stepForward ?? 0.24;
   body.vx = body.vz = 0;
   if (airborne && weapon.airChain && c.airHits < maxAirHits && c.airWhiffs < maxAirWhiffs) {
@@ -168,9 +199,16 @@ export function strike(player: PlayerState): MeleeMove {
   // Charge the hand that started the windup, even midway through a chain.
   const light = chain[player.combat.index] ?? chain[0];
   if (player.combat.air) {
-    return player.combat.heavy && weapon.airHeavy
-      ? { ...weapon.airHeavy, recovery: weapon.airHeavy.landingRecovery, side: light.side }
-      : light;
+    if (player.combat.heavy && weapon.airHeavy) {
+      return { ...weapon.airHeavy, recovery: weapon.airHeavy.landingRecovery, side: light.side };
+    }
+    if (player.combat.phase !== "idle" && player.combat.zip === "rushing" && weapon.groundZip) {
+      return { ...light, startup: weapon.groundZip.startup };
+    }
+    return light;
+  }
+  if (player.combat.phase !== "idle" && player.combat.zip === "rushing" && weapon.groundZip) {
+    return { ...light, ...weapon.groundZip };
   }
   return player.combat.heavy ? { ...weapon.heavy, side: light.side } : light;
 }
@@ -268,18 +306,58 @@ function attack(
   ) {
     c.phase = "idle";
     c.air = false;
+    c.zip = "none";
     c.frame = 0;
     return;
   }
-  if (c.tracking && target === state.grunt && state.grunt.phase === "down") {
+  const targetDown =
+    target === state.grunt && (state.grunt.phase === "down" || state.grunt.phase === "out");
+  const targetInAir = isAirborne(target);
+  const gap = Math.hypot(target.x - body.x, target.z - body.z);
+  if (c.air && c.heavy && c.zip === "rushing") c.zip = "none";
+  // A tap commits the rush. Holding still selects the normal heavy.
+  if (c.zip === "pending") {
+    if (c.heavy || targetDown || targetInAir) c.zip = "none";
+    else if (c.released) {
+      const directed = Math.hypot(c.intent.x, c.intent.z) > 0.1;
+      const focused = body.locked && player.focus === c.target;
+      const followShot = !directed && c.combo.lastSlot === "gun" && c.combo.target === c.target;
+      const range =
+        focused || followShot
+          ? gameConfig.lockRange
+          : directed
+            ? gameConfig.combat.softZipRange
+            : 0;
+      if (range > 0 && gap <= range) {
+        c.zip = "rushing";
+        c.frame = 1;
+        c.tracking = true;
+        c.yaw = Math.atan2(body.x - target.x, body.z - target.z);
+      } else {
+        c.zip = "none";
+      }
+    }
+  }
+  if (c.tracking && targetDown) {
     c.tracking = false;
     c.travel = 0;
+    c.zip = "none";
   }
-  // Wait for release before choosing the ground opener so holds still plunge.
-  if (c.air && c.tracking && c.released && !c.heavy && !c.swung && !isAirborne(target)) {
+  const remaining = c.tracking ? Math.max(0, gap - weapon.standOff) : c.travel;
+  const { maxStep, maxZipStep } = gameConfig.combat;
+  // Give the ground opener enough time to close long gaps at zip speed.
+  if (c.air && c.tracking && c.released && !c.heavy && !c.swung && !targetInAir) {
     c.air = false;
     c.index = 0;
-    c.frame = Math.min(c.frame, Math.max(1, weapon.chain[0].startup - 3));
+    c.combo.groundSteps = 0;
+    const startup = weapon.chain[0].startup;
+    c.frame = Math.min(c.frame, Math.max(1, startup - 3));
+    if (weapon.groundZip && remaining > (startup - c.frame) * maxZipStep) {
+      c.zip = "rushing";
+      c.frame = 1;
+    } else {
+      c.zip = "none";
+    }
     // A held button can become a tap late in the windup. Ease from release.
     c.descentStart = c.frame - 1;
     body.vy = 0;
@@ -289,31 +367,39 @@ function attack(
     c.airHangTicks = Math.max(c.airHangTicks, 4);
   }
   const chain = activeChain(weapon, c.air);
-  const light = chain[c.index] ?? chain[0];
-  const t = Math.min(1, c.frame / light.startup);
-  const prev = (c.frame - 1) / light.startup;
+  const move = strike(player);
+  const light = c.zip === "rushing" ? move : (chain[c.index] ?? chain[0]);
+  const groundedPlunge = c.tracking && c.air && !targetInAir && c.heavy && !!weapon.airHeavy;
+  const approachFrame = groundedPlunge ? chargeFrame - holdTicks + 1 : c.frame - c.descentStart;
+  const approachTicks = groundedPlunge
+    ? move.startup - holdTicks + 1
+    : light.startup - c.descentStart;
+  const t = Math.min(1, approachFrame / approachTicks);
+  const prev = (approachFrame - 1) / approachTicks;
   // Follow lateral footwork until the swing begins. A whiff never acquires
   // a new target and the final three ticks always keep their committed aim.
   if (c.tracking && !c.swung) {
     const aim = Math.atan2(body.x - target.x, body.z - target.z);
     c.yaw += Math.max(-0.12, Math.min(0.12, angleDelta(c.yaw, aim)));
   }
-  const gap = Math.hypot(target.x - body.x, target.z - body.z);
-  const remaining = c.tracking ? Math.max(0, gap - weapon.standOff) : c.travel;
-  const { maxStep, maxZipStep } = gameConfig.combat;
   const pursuit = c.tracking && (c.air || body.y > 0);
-  const frac = pursuit
-    ? pursuitFraction(c.frame, light.startup)
+  const rushing = pursuit || c.zip === "rushing";
+  const frac = rushing
+    ? pursuitFraction(approachFrame, approachTicks)
     : prev < 1
       ? 1 - ((1 - t) / (1 - prev)) ** 2
       : 0;
   // Reserve enough travel for long locked zips to reach the same contact frame.
-  const travel = pursuit
-    ? Math.max(remaining * frac, remaining - (light.startup - c.frame) * maxZipStep)
+  const travel = rushing
+    ? Math.max(remaining * frac, remaining - (approachTicks - approachFrame) * maxZipStep)
     : remaining * frac;
-  const step =
-    prev < 1
-      ? Math.min(travel, pursuit ? maxZipStep : maxStep)
+  // Wait for the tap or plunge to commit before moving toward a grounded target.
+  const waitingForTap =
+    c.zip === "pending" || (c.tracking && c.air && !targetInAir && !c.released && !c.heavy);
+  const step = waitingForTap
+    ? 0
+    : prev < 1
+      ? Math.min(travel, rushing ? maxZipStep : maxStep)
       : c.tracking && c.heavy && !c.swung
         ? Math.min(remaining, 0.25)
         : 0;
@@ -322,19 +408,18 @@ function attack(
     z = -Math.cos(c.yaw);
   body.yaw += angleDelta(body.yaw, c.yaw) / Math.max(1, 4 - c.frame);
   slide(body, room, x * step, z * step);
-  if (c.tracking && c.air && isAirborne(target)) {
+  // Use the same fraction for height as forward travel, including the speed
+  // cap at long range. At stand-off distance or final contact, finish cleanly.
+  const follow =
+    approachFrame >= approachTicks ? 1 : remaining > 0.000001 ? step / remaining : frac;
+  if (c.tracking && c.air && targetInAir) {
     // Recompute against the moving target each tick. Arrive level on contact.
-    const follow = prev < 1 ? frac : c.released && !c.heavy ? 1 : 0.35;
-    body.y += (target.y - body.y) * follow;
+    body.y += (target.y - body.y) * (prev < 1 ? follow : c.released && !c.heavy ? 1 : 0.35);
   } else if (pursuit && (!c.air || (c.released && !c.heavy))) {
-    const descent = c.descentStart
-      ? pursuitFraction(c.frame - c.descentStart, light.startup - c.descentStart)
-      : frac;
-    body.y *= 1 - descent;
+    body.y *= 1 - follow;
     body.vy = 0;
     if (body.y === 0 && !c.air) resetAirBudget(player);
   }
-  const move = strike(player);
   const activeFrame = c.heavy ? chargeFrame : c.frame;
   if (!c.swung && (c.released || c.heavy || !canCharge) && activeFrame >= move.startup - 3) {
     c.swung = true;
@@ -410,6 +495,8 @@ export function stepPlayerCombat(
       const airHeavy = activeMelee(player).airHeavy;
       if (airHeavy) body.vy = -airHeavy.plungeSpeed;
       gravity = 0;
+    } else if (c.phase === "startup" && c.tracking && !c.air && body.y > 0) {
+      gravity = 0;
     } else if (
       player.defense.action === "dodge" &&
       body.y > 0 &&
@@ -432,6 +519,7 @@ export function stepPlayerCombat(
         c.phase = "idle";
         c.air = false;
         c.plunge = false;
+        c.zip = "none";
         c.combo.groundSteps = 0;
       }
     }
@@ -439,6 +527,7 @@ export function stepPlayerCombat(
     if (state.grunt?.phase === "out") {
       if (!landedPlunge && c.phase === "recovery" && ++c.frame >= strike(player).recovery) {
         c.phase = "idle";
+        c.zip = "none";
         if (body.y === 0) c.air = false;
       }
       continue;
@@ -456,6 +545,7 @@ export function stepPlayerCombat(
     if (!stepDefense(state, player, room)) {
       if (c.phase === "recovery" && ++c.frame >= strike(player).recovery) {
         c.phase = "idle";
+        c.zip = "none";
         if (body.y === 0) c.air = false;
       }
       if (
@@ -471,6 +561,7 @@ export function stepPlayerCombat(
         c.combo.groundSteps = 0;
         c.air = false;
         c.plunge = false;
+        c.zip = "none";
         player.gun.phase = "idle";
       } else if (
         body.y >= 0.45 &&
@@ -495,6 +586,7 @@ export function stepPlayerCombat(
           c.phase = "idle";
           c.air = false;
           c.plunge = false;
+          c.zip = "none";
           c.combo.groundSteps = 0;
           c.airHits = 0;
           c.airWhiffs = 0;

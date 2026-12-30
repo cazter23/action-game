@@ -44,6 +44,7 @@ export type MeleeWeapon = {
   readonly hold: number;
   readonly pursueVy?: number;
   readonly airZip?: true;
+  readonly groundZip?: Pick<MeleeMove, "name" | "startup">;
   readonly airHold?: number;
   readonly chain: readonly [MeleeMove, ...MeleeMove[]];
   readonly heavy: Omit<MeleeMove, "side">;

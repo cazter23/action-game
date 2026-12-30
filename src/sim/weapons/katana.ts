@@ -9,6 +9,7 @@ export const katana = {
   hold: 8,
   pursueVy: 9.2,
   airZip: true,
+  groundZip: { name: "Zip Cut", startup: 11 },
   airHold: 11,
   chain: [
     {

@@ -63,7 +63,7 @@ test("a long displacement cannot skip a thin prop", () => {
   expect(body.z).toBeCloseTo(radius + 0.02);
 });
 
-test("focus supports strafing, holds at close range, releases beyond 10 m and resets all motion", () => {
+test("focus supports strafing, holds at close range, releases beyond lockRange and resets all motion", () => {
   const { game, body, walk } = run(true);
   const before = game.snapshot();
   game.step([{ ...neutral, held: ["focus"], pressed: ["focus"] }]);
@@ -73,7 +73,9 @@ test("focus supports strafing, holds at close range, releases beyond 10 m and re
   const length = Math.hypot(body.x, body.z);
   walk(-body.x / length, -body.z / length, 30);
   expect(body.locked).toBe(true);
+  game.state.dummy.z = -5;
   walk(0, 1, 110);
+  expect(body.z - game.state.dummy.z).toBeGreaterThan(gameConfig.lockRange);
   expect(body.locked).toBe(false);
   game.reset();
   expect(game.snapshot()).toEqual(before);

@@ -8,6 +8,7 @@ export const bareFists = {
   standOff: 1.02,
   hold: 14,
   airZip: true,
+  groundZip: { name: "Zip Punch", startup: 11 },
   airHold: 11,
   chain: [
     {

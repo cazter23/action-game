@@ -40,6 +40,8 @@ No stance-swapping key to track in a 10-enemy brawl — every weapon category is
 
 **Directional Magnet-Lunge:** Pressing Fists or Blade while holding a direction closes the gap in that direction within weapon range (6 m for Bare Fists, 3.8 m for Katana), keeping crowd flow effortless.
 
+**Zip Punch / Zip Cut** — Beyond normal reach, lock onto a grounded opponent within 14 m (or move toward one within 8 m unlocked) and tap Fists or Blade to rush into the next strike. After a pistol hit, release movement and tap melee during the combo to rush that target without locking. Holds keep their regular heavy attacks.
+
 **Enhanced Flash-Swap (Phase 1E):** Pressing a *different* weapon button during the **hitstop freeze-frame** (50–80 ms on impact) cancels recovery directly into a cross-weapon transition move:
 - **Fists → Blade:** Instant rising launch slash.
 - **Blade → Guns:** Acrobatic backflip + air-suspend volley.
