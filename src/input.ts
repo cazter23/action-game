@@ -1,4 +1,4 @@
-import type { Action, ActionInput } from "./sim/input";
+import { type Action, type ActionInput, neutral } from "./sim/input";
 import { angleDelta } from "./sim/movement";
 
 const mouseSensitivity = 0.004;
@@ -24,6 +24,11 @@ const buttons = {
   focus: 11,
   jump: 5,
 } as const;
+
+export function standardPad() {
+  return navigator.getGamepads?.().find((pad) => pad?.mapping === "standard");
+}
+
 // A circular dead zone preserves shallow diagonals on both sticks.
 function stick(x = 0, z = 0) {
   const length = Math.hypot(x, z);
@@ -37,6 +42,7 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
   let previous = new Set<Action>();
   let heading: number | undefined;
   let suspended = false;
+  let ignoreConfirm = false;
   let lastDrillButton = 0;
   let flickTicks = 0;
   let captured = false;
@@ -149,10 +155,13 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
     resume(capture = true) {
       suspended = false;
       clear();
+      // A confirms a menu choice and dodges in combat. Wait for a fresh press.
+      ignoreConfirm = !!standardPad()?.buttons[buttons.dodge]?.pressed;
       if (capture) captureMouse();
     },
     sample(canCycle: boolean) {
-      const pad = navigator.getGamepads?.().find((p) => p?.mapping === "standard");
+      if (suspended) return { input: neutral, lookX: 0, lookY: 0, drill: 0 };
+      const pad = standardPad();
       const drillButton = pad?.buttons[15]?.pressed
         ? 15
         : pad?.buttons[13]?.pressed
@@ -167,8 +176,10 @@ export function connectInput(canvas: HTMLCanvasElement, signal: AbortSignal, onP
         const action = bindings[code];
         if (action) held.add(action);
       }
+      if (!pad?.buttons[buttons.dodge]?.pressed) ignoreConfirm = false;
       if (pad)
         for (const action of Object.keys(buttons) as (keyof typeof buttons)[]) {
+          if (action === "dodge" && ignoreConfirm) continue;
           if (pad.buttons[buttons[action]]?.pressed) held.add(action);
         }
       for (const action of held) if (!previous.has(action)) pressed.add(action);

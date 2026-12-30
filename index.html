@@ -3,31 +3,88 @@
   <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <meta name="theme-color" content="#22201c"/>
+    <meta name="theme-color" content="#211f1e"/>
     <title>OVERPRINT — Rooftop Dojo</title>
     <link rel="icon" href="data:,"/>
+    <link rel="preload" href="/fonts/barlow-condensed.woff2" as="font" type="font/woff2" crossorigin/>
   </head>
   <body>
-    <canvas aria-label="Rooftop Dojo. WASD to move, Space to jump, LMB for fists, RMB for katana, Q or Mouse4 for dual pistols, hold E to lock on, click for mouse look or use arrow keys. Esc to pause, scroll to zoom, T to reset."></canvas>
-    <header><span>01</span><strong>ROOFTOP DOJO</strong></header>
-    <div id="hud-stack">
-      <section id="drill"><strong>FISTS · KATANA · PISTOLS</strong> <span>Tap Q snap-shot / air-suspend · Hold Q Twin Burst · Melee/Parry reloads</span><small>LMB / X Fists · RMB / Y Katana · Q / RT Pistols · Space Jump/Step</small></section>
-      <section id="chamber" aria-label="Pistol chamber"><strong>CHAMBER</strong><div id="pips"></div></section>
+    <canvas aria-label="Rooftop Dojo. Esc pauses, F2 opens debug tools."></canvas>
+    <div id="hud" hidden>
+      <header><span>01</span><strong>ROOFTOP DOJO</strong></header>
+      <div id="hud-stack">
+        <section id="drill"><strong>FISTS · KATANA · PISTOLS</strong> <span></span><small>LMB / X Fists · RMB / Y Katana · Q / RT Pistols · Space Jump/Step</small></section>
+        <section id="chamber" aria-label="Pistol chamber"><strong>CHAMBER</strong><div id="pips"></div></section>
+      </div>
+      <section id="duel" hidden>
+        <label>ROGUE <progress id="player-hp"></progress></label>
+        <label>GRUNT <progress id="grunt-hp"></progress></label>
+      </section>
+      <div id="cue" hidden></div>
+      <footer><kbd>G</kbd> <span id="opponent">Fight Grunt</span> <kbd>WASD</kbd> Move <kbd>Space</kbd> Jump <kbd>E</kbd> <span id="focus">Hold to lock</span> <kbd id="capture">Click</kbd> <span id="mode">Mouse look</span> <button type="button" id="pause">Esc Menu</button><button type="button" id="tools">F2 Debug</button><button type="button" id="reset" title="Reset Dojo (T)">Reset</button></footer>
     </div>
-    <section id="duel" hidden>
-      <label>ROGUE <progress id="player-hp"></progress></label>
-      <label>GRUNT <progress id="grunt-hp"></progress></label>
-    </section>
-    <div id="cue" hidden></div>
-    <aside><output id="fps" hidden></output><pre hidden></pre></aside>
-    <footer><kbd>G</kbd> <span id="opponent">Fight Grunt</span> <kbd>WASD</kbd> Move <kbd>Space</kbd> Jump <kbd>E</kbd> <span id="focus">Hold to lock</span> <kbd id="capture">Click</kbd> <span id="mode">Mouse look</span> <kbd>Esc</kbd> Pause <button type="button" title="Reset Dojo (T)">Reset</button></footer>
-    <dialog aria-labelledby="pause-title">
-      <div class="stripe">01 &nbsp; / &nbsp; ROOFTOP DOJO</div>
-      <h1 id="pause-title">PAUSED</h1>
-      <button type="button" id="resume">Resume <span>↗</span></button>
-      <button type="button" id="switch">Fight Grunt</button>
-      <button type="button" id="extra">Add dummy · V</button>
-      <button type="button" id="restart">Restart Dojo <span>↻</span></button>
+    <aside><output id="fps" hidden></output><output id="speed" hidden></output><pre id="stats" hidden></pre></aside>
+    <dialog id="menu" aria-labelledby="title">
+      <section id="home" hidden>
+        <div class="cover">
+          <div class="masthead">
+            <div class="edition">Rooftop Dojo</div>
+            <h1 id="title">Overprint</h1>
+          </div>
+          <nav class="choices" aria-label="Main menu">
+            <button type="button" id="train">Training</button>
+            <button type="button" id="duel-start">Grunt duel</button>
+            <button type="button" data-open="controls">Controls</button>
+            <button type="button" data-open="debug">Debug tools</button>
+          </nav>
+        </div>
+        <div class="legend"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select</div>
+      </section>
+      <section id="paused" class="sheet" hidden>
+        <div class="edition">Rooftop Dojo</div>
+        <h2 id="pause-title">Paused</h2>
+        <nav class="choices" aria-label="Pause menu">
+          <button type="button" id="resume">Resume</button>
+          <button type="button" id="restart">Restart drill</button>
+          <button type="button" id="switch">Fight Grunt</button>
+          <button type="button" id="extra">Add dummy</button>
+          <button type="button" data-open="controls">Controls</button>
+          <button type="button" data-open="debug">Debug tools</button>
+          <button type="button" id="quit">Main menu</button>
+        </nav>
+      </section>
+      <section id="controls" class="sheet" hidden>
+        <h2 id="controls-title">Controls</h2>
+        <table>
+          <thead><tr><th>Action</th><th>Keyboard + mouse</th><th>Gamepad</th></tr></thead>
+          <tbody>
+            <tr><td>Move / look</td><td>WASD / mouse or arrows</td><td>Left / right stick</td></tr>
+            <tr><td>Fists / hold to break</td><td>Left click</td><td>X</td></tr>
+            <tr><td>Katana / hold to launch</td><td>Right click</td><td>Y</td></tr>
+            <tr><td>Pistols / hold for burst</td><td>Q or Mouse 4</td><td>RT</td></tr>
+            <tr><td>Jump / enemy step</td><td>Space</td><td>RB</td></tr>
+            <tr><td>Hold lock / cycle</td><td>E / scroll</td><td>R3 / stick flick</td></tr>
+            <tr><td>Parry cyan or gold</td><td>F</td><td>LB</td></tr>
+            <tr><td>Dodge red</td><td>Shift</td><td>A</td></tr>
+            <tr><td>Restart / switch rival</td><td>T / G</td><td>D-pad ↓ / →</td></tr>
+            <tr><td>Pause</td><td>Esc</td><td>Start</td></tr>
+            <tr><td>Toggle extra dummy</td><td>V</td><td>D-pad ←</td></tr>
+          </tbody>
+        </table>
+        <button type="button" data-back>Back <kbd>Esc</kbd></button>
+      </section>
+      <section id="debug" class="sheet" hidden>
+        <div class="edition">Rooftop Dojo</div>
+        <h2 id="debug-title">Debug tools</h2>
+        <pre id="inspect"></pre>
+        <div class="row"><button type="button" data-step="1">+1 tick</button><button type="button" data-step="10">+10 ticks</button><button type="button" data-step="60">+60 ticks</button></div>
+        <div class="row" id="rates"><strong>Speed</strong><button type="button" data-rate="0.25">¼×</button><button type="button" data-rate="0.5">½×</button><button type="button" data-rate="1">1×</button></div>
+        <div class="row"><button type="button" id="toggle-stats">Stats</button><button type="button" id="toggle-fps">FPS</button><button type="button" id="toggle-hud">HUD</button></div>
+        <h3>Recent inputs &amp; impacts</h3>
+        <pre id="history"></pre>
+        <div class="row"><button type="button" id="debug-reset">Restart</button><button type="button" id="run">Play drill</button></div>
+        <button type="button" data-back>Back <kbd>Esc</kbd></button>
+      </section>
     </dialog>
     <p role="alert" hidden></p>
     <script type="module" src="/src/main.ts"></script>

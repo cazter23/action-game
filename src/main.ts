@@ -6,7 +6,9 @@ import { trackRuns } from "./meta/profile";
 import { createView } from "./render";
 import { createGame, HZ } from "./sim/game";
 import { gameConfig, restoreRuntimeConfig, snapshotRuntimeConfig } from "./sim/gameConfig";
+import { createDebug } from "./ui/debug";
 import { createHud } from "./ui/hud";
+import { createShell } from "./ui/shell";
 
 declare global {
   interface Window {
@@ -29,12 +31,7 @@ async function boot() {
   const canvas = document.querySelector("canvas");
   if (!canvas) throw new Error("Missing canvas");
   const view = await createView(canvas, room, game, signal, bus);
-  const input = connectInput(canvas, signal, () => {
-    if (paused) return;
-    paused = true;
-    input.suspend();
-    hud.pause();
-  });
+  const input = connectInput(canvas, signal, () => shell.show("paused"));
   const stopMeta = trackRuns(bus, { version: 1, unlocks: [] });
   const stopAudio = subscribeAudio(bus, muted, signal);
   function reset(switchOpponent = false, toggleExtra = false) {
@@ -47,12 +44,23 @@ async function boot() {
     view.reset();
     render(previous);
   }
-  const hud = createHud(flags, game, reset, signal, (capture = true) => {
-    input.resume(capture);
-    sync();
-    paused = false;
-  });
-  const frameSystems = [() => view.draw(paused ? 1 : debt), hud.draw];
+  const debug = createDebug(game, bus, flags, signal);
+  const drawHud = createHud(game, signal);
+  const shell = createShell(
+    game,
+    {
+      suspend() {
+        input.suspend();
+        paused = true;
+      },
+      resume,
+      reset,
+      step,
+      inspect: debug.inspect,
+    },
+    signal,
+  );
+  const frameSystems = [() => view.draw(paused ? 1 : debt), drawHud, debug.draw];
   let paused = false,
     previous = performance.now(),
     debt = 0,
@@ -74,8 +82,9 @@ async function boot() {
     for (const system of frameSystems) system(now, paused);
   }
   function frame(now: number) {
+    if (!document.hidden) shell.pollMenu();
     if (!paused && !document.hidden) {
-      debt += Math.min(0.1, Math.max(0, now - previous) / 1000) * HZ;
+      debt += Math.min(0.1, Math.max(0, now - previous) / 1000) * HZ * debug.rate;
       while (debt >= 1) {
         debt--;
         tick();
@@ -97,6 +106,21 @@ async function boot() {
     },
     { signal },
   );
+  function resume(capture = false) {
+    if (shell.open) {
+      shell.close();
+      input.resume(capture);
+    }
+    sync();
+    paused = false;
+  }
+  function step(count = 1) {
+    if (!Number.isSafeInteger(count) || count < 0 || count > 36000)
+      throw new RangeError("Step 0–36000 ticks");
+    paused = true;
+    for (let i = 0; i < count; i++) tick();
+    render(performance.now());
+  }
   function dispose() {
     cancelAnimationFrame(request);
     controller.abort();
@@ -105,6 +129,8 @@ async function boot() {
     view.dispose();
     delete window.__game;
   }
+  if (!["room", "opponent", "extra", "debug", "fps"].some((key) => flags.has(key)))
+    shell.show("home");
   import.meta.hot?.dispose(dispose);
   request = requestAnimationFrame(frame);
   return {
@@ -123,17 +149,8 @@ async function boot() {
     pause() {
       paused = true;
     },
-    resume() {
-      sync();
-      paused = false;
-    },
-    step(count = 1) {
-      if (!Number.isSafeInteger(count) || count < 0 || count > 36000)
-        throw new RangeError("Step 0–36000 ticks");
-      paused = true;
-      for (let i = 0; i < count; i++) tick();
-      render(performance.now());
-    },
+    resume,
+    step,
     reset,
     dispose,
   };

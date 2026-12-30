@@ -1,0 +1,252 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <title>Rogue above the city</title>
+  <desc>A swordsman in a black flight jacket stands on a rooftop in front of a vermilion sun. His scarf streams over a skyline of antennas and water towers.</desc>
+  <defs>
+    <style>
+      .ink { fill: #19191d }
+      .paper { fill: #ffebcc }
+      .red { fill: #ef351a }
+      .rust { fill: #9e211a }
+      .slate { fill: #52616a }
+      .blue { fill: #a8b6b2 }
+      .fold { fill: #353840 }
+      .line { fill: none; stroke: #19191d; stroke-linejoin: bevel }
+      .rim { fill: none; stroke: #ffebcc }
+    </style>
+    <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <circle cx="3" cy="3" r="1.45" class="ink"/>
+    </pattern>
+    <pattern id="screen" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <circle cx="2" cy="2" r="1.1" class="paper"/>
+    </pattern>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(36)">
+      <path d="M0 0V5" stroke="#19191d" stroke-width="2"/>
+    </pattern>
+    <pattern id="glass" width="20" height="26" patternUnits="userSpaceOnUse">
+      <path d="M3 4h12v15H3z" class="slate"/>
+      <path d="M4 5h10v3H4zM9 5h1v13H9z" class="ink"/>
+    </pattern>
+    <pattern id="lights" width="18" height="28" patternUnits="userSpaceOnUse">
+      <path d="M2 2h9v14H2z" class="paper"/>
+      <path d="M2 20h9v2H2z" class="blue"/>
+    </pattern>
+    <pattern id="shutters" width="5" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 0h5v7H0z" class="ink"/>
+    </pattern>
+    <pattern id="wrap" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M0 12 12 5 24 12 12 19Z" class="paper"/>
+    </pattern>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <pattern id="fibers" width="170" height="170" patternUnits="userSpaceOnUse">
+      <path d="M0 0H170V170H0Z" filter="url(#grain)" opacity=".25"/>
+    </pattern>
+    <g id="antenna" class="line">
+      <path d="M0 0v-148m0 38 33 110M0-84-19 0M-41-128l85-12m-76 5 5 11m9-13 5 12m9-14 5 12m9-14 5 12m9-14 5 12" stroke-width="3"/>
+      <path d="M-32-126Q-6-100 2-61L4 0"/>
+    </g>
+    <g id="bird" class="ink">
+      <path d="M0 0q14-2 25 7Q31-5 55-10L37-1 27 12l-8 1 2-3Z"/>
+    </g>
+    <g id="tower">
+      <path d="M0 0v-210h14v-18h40v18h13V0" class="blue"/>
+      <path d="M44-210h23V0H44zM14-228h13v-29h2v29h8v-40h1v40H14z" class="slate"/>
+      <path d="M6-201h33V0H6z" fill="url(#shutters)" opacity=".55"/>
+      <path d="M51-208h8V0h-8z" fill="url(#lights)"/>
+    </g>
+    <g id="balcony">
+      <path d="M0 0h129v7H0zM5-20H128v2H5z" class="ink"/>
+      <path d="M6 0v-20m13 20v-20m13 20v-20m13 20v-20m13 20v-20m13 20v-20m13 20v-20m13 20v-20m13 20v-20m13 20v-20" class="line" stroke-width="2"/>
+      <path d="M3 7h124v5H3z" class="slate"/>
+    </g>
+  </defs>
+
+  <!-- Paper, sun and the second ink pass -->
+  <path class="paper" d="M0 0h1600v900H0z"/>
+  <circle cx="1152" cy="353" r="338" class="red"/>
+  <path d="M814 358a338 338 0 0 0 676 0Q1200 487 814 358" fill="url(#dots)" opacity=".42"/>
+  <path d="M620 121 1000 0H876zm63-42L896 0h-30zM639 721 178 900h155z" fill="url(#dots)" opacity=".48"/>
+  <path d="M749 138 1001 0h-20zM669 140 954 0h-10zM668 691 0 885v4z" class="ink"/>
+  <path d="M745 117 966 0h-30zM696 119 898 0h-5zM584 725 82 900h64z" class="red"/>
+  <path class="paper" d="m745 426 144-38 93-9-124 24 165-21-113 19-71 6zM1354 120l246-67v21l-133 26 37-12zM1398 154l202-50v3z"/>
+  <use href="#bird" transform="translate(731 161) rotate(-11) scale(.82)"/>
+  <use href="#bird" transform="translate(819 111) rotate(-18) scale(.57)"/>
+  <use href="#bird" transform="translate(817 178) rotate(8) scale(.41)"/>
+  <use href="#bird" transform="translate(892 123) rotate(10) scale(.36)"/>
+
+  <!-- The far city -->
+  <g opacity=".86">
+    <path class="blue" d="M511 813V641h34v-36h53v-67h36v25h69V443h31v44h65v-71h70v-54h49v62h84v350h338V367h74v-82h57v-52h30v58h111v609H511Z"/>
+    <path fill="url(#dots)" d="M511 813V641h34v-36h53v-67h36v25h69V443h31v44h65v-71h70v-54h49v62h84v350h338V367h74v-82h57v-52h30v58h111v609H511Z"/>
+    <use href="#tower" transform="translate(750 620) scale(.81)"/>
+    <use href="#tower" transform="translate(899 566) scale(1.2 1.04)"/>
+    <use href="#tower" transform="translate(1400 526) scale(.86)"/>
+    <use href="#tower" transform="translate(1540 526) scale(1.1 1.45)"/>
+  </g>
+  <g class="line">
+    <path d="M681 566Q1073 521 1610 18M694 581Q1083 545 1610 31" stroke-width="2"/>
+    <path d="M622 556Q1067 469 1628-41M602 565Q1082 489 1628-33"/>
+  </g>
+  <!-- Apartments and the tank on the west roof -->
+  <g transform="translate(510 603) skewY(-12)">
+    <path class="slate" d="M0 0H196V390H0Z"/>
+    <path class="paper" d="M0 3H125V375H0Z"/>
+    <path fill="url(#glass)" d="M5 8h113v355H5Z"/>
+    <path fill="url(#hatch)" d="M126 4h70v335h-70Z"/>
+    <path d="M-6-4h205V4H-6zM11-4v-18h30v18h6v-14h4v14h5v-32h5v32h23v-11h21v11Z" class="ink"/>
+    <use href="#balcony" y="47"/><use href="#balcony" y="99"/><use href="#balcony" y="151"/>
+    <use href="#balcony" y="203"/><use href="#balcony" y="255"/>
+    <use href="#antenna" x="128" transform="scale(.86)"/>
+    <path d="M131 4v273m16-277v293M0 0v230" class="line" stroke-width="4"/>
+  </g>
+  <g transform="translate(638 520)">
+    <path class="ink" d="m0 0 155-32 84 19v393H0Z"/>
+    <path class="blue" d="M7 6 150-23v372H7Z"/>
+    <path fill="url(#glass)" d="M19 12 137-10v307H19Z"/>
+    <path fill="url(#lights)" d="m169-13 52 11v260h-52Z"/>
+    <path d="M5 32 151 2M5 85l146-30M5 138l146-30M5 191l146-30M5 244l146-30" class="line" stroke-width="10"/>
+    <g transform="translate(26 -132)">
+      <path d="M4 28v103m82-103v87M4 54l82 54m0-54L4 118M0 54h90" class="line" stroke-width="6"/>
+      <path d="M11 75h70M-1 50l87 50M2 104l84-53M-10 130V0M0 130V0" class="line" stroke-width="2"/>
+      <path d="M-3 0 41-17 93 0 85 6v42Q44 59 3 48V5Z" class="ink"/>
+      <path d="M6 4q23 6 47 4v41L6 46z" class="paper"/>
+      <path d="M9 5v43m6-42v42m6-40v40m6-40v40m6-40v40m6-40v40m6-40v40M3 15q25 7 77 2M3 35q30 7 77 1" class="line" stroke-width="3"/>
+      <path d="M6 0 40-13 29-2Z" class="red"/>
+    </g>
+    <use href="#antenna" transform="translate(141 -23) scale(.62)"/>
+  </g>
+  <g transform="translate(1451 388) skewY(-14)">
+    <path d="M-90 26 0-5h173v608H-90Z" class="ink"/>
+    <path d="M5 3h157v596H5Z" class="paper"/>
+    <path d="M12 14h131v577H12Z" fill="url(#glass)"/>
+    <path d="M-78 33h62v480h-62Z" fill="url(#lights)"/>
+    <use href="#balcony" x="29" y="78"/><use href="#balcony" x="29" y="130"/>
+    <use href="#balcony" x="29" y="182"/><use href="#balcony" x="29" y="234"/>
+    <path d="M17 0v-63h89V0M28 0v-95h5V0m95 0v-32h18V0" class="ink"/>
+    <path d="M31-56h69v43H31Z" class="red"/>
+    <path d="M40-23l16-24h9L49-23zm16 0 16-24h9L65-23zm16 0 16-24h9L81-23z" class="paper"/>
+    <use href="#antenna" x="124" y="-23"/>
+  </g>
+  <path class="ink" d="M815 900V504l103-18 88 27v387zm-392 0V746l78-32 80 32v154Z"/>
+  <path d="M830 522l77-14v357h-77ZM448 756h45v144h-45Z" fill="url(#lights)"/>
+  <path class="line" d="M359 845Q787 738 1010 414M304 888Q730 755 976 510M1184 636q240-10 442-302" stroke-width="5"/>
+  <!-- Roof rail and long shadows -->
+  <path d="M339 900 1600 628v272Z" class="slate"/>
+  <path d="M344 900 1600 641v259H344Z" class="ink"/>
+  <path d="M456 809 1600 534M526 793v80m140-114v95m131-127v98m616-246v110m137-140v99" class="line" stroke-width="15"/>
+  <path d="M459 804 1600 529" class="rim" stroke-width="3"/>
+  <path d="M598 895 1600 651v21zM902 886l712-145v4zM657 899l227-38-127 38z" class="red"/>
+  <path d="M1054 901 1600 745v85l-259 71Z" fill="url(#screen)" opacity=".33"/>
+
+  <!-- Windward tails of the scarf -->
+  <g stroke="#19191d" stroke-width="5" stroke-linejoin="round">
+    <path class="red" d="M1176 305Q1288 268 1372 278C1460 291 1525 237 1616 185L1584 236 1626 222 1576 277Q1508 335 1384 314T1216 343Z"/>
+    <path class="red" d="M1173 288C1267 313 1281 180 1405 151Q1516 127 1619 18L1596 69 1616 64 1563 117 1624 74Q1537 188 1446 207C1328 231 1280 375 1194 337Z"/>
+  </g>
+  <path class="rust" d="M1223 308Q1256 278 1284 269C1353 208 1331 220 1418 194L1386 209Q1487 176 1548 137C1418 247 1402 160 1285 308L1371 231Q1291 341 1223 330ZM1334 302Q1479 327 1582 236L1545 272 1561 268Q1496 322 1334 302Z"/>
+  <path class="ink" d="M1258 310q54-79 93-98-23 16-42 53l25-22-57 72Zm152-109q110-32 168-93-71 79-168 93Zm-44 92q59 19 139-18-54 38-139 18Z"/>
+  <path class="paper" d="M1280 252Q1341 171 1416 159L1387 171 1444 154Q1332 200 1280 252Zm178-106 95-57-44 34zm-112 62 55-27-20 14z"/>
+  <path class="red" d="M1333 173Q1366 143 1443 131L1412 130Q1381 134 1333 173Zm101 96 54-17-23 14zm120-82 56-45-13 20zm-41-96 64-45-24 24z"/>
+
+  <!-- Rogue, facing out over the west roof -->
+  <g stroke="#ffebcc" stroke-linejoin="bevel" stroke-width="10" paint-order="stroke">
+    <path class="ink" d="M1043 624 1302 601 1342 710 1381 760 1375 769 1464 925H920L987 766 977 755 1011 690Z"/>
+    <path class="ink" d="M1273 332 1333 352Q1365 364 1370 420L1397 488 1391 507 1423 548 1409 574 1449 658 1430 682 1382 690 1363 671 1313 585 1271 520Z"/>
+    <path class="ink" d="M1108 290 1199 279 1282 326 1333 368 1326 477 1299 568 1310 593 1297 617 1314 649 1282 676 1127 708 1019 689 1017 647 1006 626 1024 598 1011 509 989 392 1028 344Z"/>
+    <path class="ink" d="M1045 341Q989 342 974 398L959 458 945 478 949 494 924 528 932 545 917 567 877 651 882 669 930 696 961 649 997 593 1012 567 1005 549 1026 519 1062 412Z"/>
+  </g>
+
+  <!-- Trousers, belt and harness -->
+  <path class="fold" d="M1038 720 1168 743 1092 759 1157 761 1003 795 1025 758 998 768ZM1185 749l124-36 29 51-92-9 116 29-98-5 92 62-109-36 40 33-86-29-31 66Z"/>
+  <path class="slate" d="m1047 724 71 14-47 6-24 23-36 9zm239-9 43 41-79-24 53 11zM996 799l72-11-41 14-69 92z"/>
+  <path d="M979 773 925 901M1311 690l33 61 11 7 80 142" fill="none" stroke="#ed351a" stroke-width="8"/>
+  <path class="red" d="m1019 684 117 7 165-42-9 41-144 32-103-7Z"/>
+  <path class="ink" d="m1016 681 125 13 162-38 3 20-164 35-130-11Z"/>
+  <path class="paper" d="m1022 679 115 11 169-37-34 13-119 29-74-1zm47 25 33 6-5 43-45-6Z"/>
+  <path class="ink" d="m1075 712 19 4-4 25-23-2Z"/>
+  <path class="fold" d="m1212 678 58-11 14 58-60 16Z"/>
+  <path class="line" stroke-width="4" d="m1216 703 64-16m-54 24 45-10"/>
+  <path class="paper" d="m1222 680 34-7-15 6-19 5zm-264 200 68-80-26 40z"/>
+
+  <!-- Far arm and fist -->
+  <path class="fold" d="M1327 362q34 19 37 58l27 75-22 14 46 40-58 19 31-25-57-22 23-9-45-59Z"/>
+  <path class="red" d="m1337 366 19 41 14 59-5-4 26 36-23-15Z"/>
+  <path class="slate" d="m1372 519 37 29-32 1 18-5zm-63-44 51 29-19-5Z"/>
+  <path class="paper" d="m1350 579 55-13 28 74-50 19Z"/>
+  <path d="m1350 579 55-13 28 74-50 19Z" fill="url(#hatch)"/>
+  <path class="ink" d="m1348 577 61-13-57 24zm9 20 54-19-50 27zm9 18 51-20-43 26zm9 13 51-18-46 24zm5 13 49-13-44 21Z"/>
+  <path class="ink" d="m1372 665 62-29 19 34-2 45-19 20-42 2-6-25-15-17Z"/>
+  <path class="fold" d="m1392 670 44-16 9 22-20-5-36 18zm0 31 24 5-7 20Z"/>
+  <path class="red" d="m1439 656 10 18-3 31-5-27-24-1Z"/>
+
+  <!-- Flight jacket, back seams and triple-slash insignia -->
+  <path class="fold" d="m1059 339 58-21 108 3 87 34-64 12 46 7-100 15-109-7 43 13-71 28zM1081 453l30 77-19-18 53 68-44-12 99 39-112-13 50 19-100 3 23-29-31-88zM1311 413l-12 102-70 60 36-18-9 16 42-20-76 55 85-17-30 35-186 36 40-20-77 5 82-21 111-44 21-66Z"/>
+  <path class="slate" d="m1084 364 34-20 105-4-57 16 90-4-90 19zm158 52 61-39-22 29-13 46-4-25-26 15zM1055 552l47 30-37-12 20 15-34-7zm-19 83 91-13-48 12zm164-3 89-25-30 23-54 5 29-9Z"/>
+  <path d="m1062 381 92 19 124-27M1120 630l76-22 70-42-43 36-28 12Z" fill="url(#screen)" opacity=".55"/>
+  <path class="paper" d="m1071 352 44 9-39-1 8 85-17-34zm178 1 45-8 33 18-13-4-47 4 26-8zm-181 218 26 5-13 2zm-34 62 37-9-33 14z"/>
+  <path class="line" d="M1079 376q18 64-28 148m236-151 19 24-24 139m-250 74 76 1m74-4 100-51" stroke-width="6"/>
+  <path class="red" d="m1079 395-8 100-28 32 19-46zm175 190 34-26-4 10zm-230 64 6 33 43 2-34-8Z"/>
+  <g transform="translate(1090 440) rotate(-12)">
+    <path class="ink" d="M-7 105 63-11h133l-75 114-80 6Z"/>
+    <path class="paper" d="M-4 100 64 0h31L28 100zm46 0L110 0h31L74 100zm46 0L156 0h31l-67 100z"/>
+    <path class="ink" d="M0 93l78-21-53 17zM94 51l50-17-27 6zm34-34 80-22-72 22z"/>
+    <path class="red" d="m18 116 107-7-9 10Z"/>
+  </g>
+
+  <!-- Foreshortened near sleeve and wraps -->
+  <path class="fold" d="M1069 373Q1014 348 992 407L963 478 987 462 954 502 980 494 933 532 975 529 935 551 950 564 1004 538 1035 477 1030 513 1065 449Z"/>
+  <path class="slate" d="M1055 369q-57 7-66 60l24-16-27 60 43-35-17 30 39-33-27 49 35-21-55 56-37 3 44-41-42 25 24-30-35 15 26-55q3-58 71-67Z"/>
+  <path class="paper" d="m1082 321-69 46-24 39-16 51 15-21-30 48 6-36 15-56 19-30zm-97 119 27-46-1 17zm-39 73 30-19-28 33 17-5-32 13Z"/>
+  <path d="M960 485 999 391 1033 381 985 457Z" fill="url(#hatch)"/>
+  <path class="ink" d="M990 461q42-71 68-77l-45 46 16-5zm31 33 49-67-19 43-2 27-33 25zM942 545l55-23-23 19z"/>
+  <path class="red" d="m939 541 64 16-14 17-62-18Z"/>
+  <path class="paper" d="M930 557 989 578 929 675 883 650Z"/>
+  <path class="slate" d="m969 575 20 3-60 97-17-11Z"/>
+  <path d="m950 565 29 14-60 89-15-10z" fill="url(#hatch)"/>
+  <path class="ink" d="m923 566 51 18-54-10zm-8 14 59 16-4 6zm-11 19 55 17 7-6-46-12 19-7zm-6 12 56 13-47-5zm-6 17 53 9-4 6zm0 11 48 10-9 5Z"/>
+
+  <!-- Katana, crossing the bottom edge of the poster -->
+  <g transform="translate(863 718) rotate(-19)">
+    <path class="ink" d="M-10-14Q-300 4-694-40q74 44 160 48 273 35 534 6Z" stroke="#19191d" stroke-width="8"/>
+    <path class="paper" d="M-8-10Q-330 6-680-34q61 31 112 34 233 35 560 13Z"/>
+    <path class="slate" d="M-8-7Q-318 9-650-27q120 39 642 35Z"/>
+    <path class="ink" d="M-502-8q262 18 477 3l-2 5q-194 13-475-8Z"/>
+    <path class="ink" stroke="#ffebcc" stroke-width="3" d="M-8-44 6-47 11-19 203-18 213-10 211 14 203 18 13 19 6 48-7 46Z"/>
+    <path fill="url(#wrap)" d="M15 0h184v24H15z" transform="translate(0 -12)"/>
+    <path class="red" d="M10-16h13v32H10zm182 1h12v30h-12zM-6 5h7v38h-7Z"/>
+  </g>
+  <path class="ink" d="m874 637 67 29-3 24-9 21-30 24-26-5-14-25 6-17-7-7Z"/>
+  <path class="fold" d="m873 667 47 9-12 16-26 2 8 19-16-2-9-21Z"/>
+  <path class="paper" d="m871 705 13 3 2 13-6-1zm19 6 10-4-2 16-5 3zm14-6 11-5-6 16-7 3zm16-9 11-5-9 15-6 3Z"/>
+  <path class="red" d="m878 649 48 20-42-10-13 6Z"/>
+
+  <!-- Head in profile, swept hair and scarf knot -->
+  <path class="ink" d="m1042 178 132-18 10 100 30 36-127 30-10-39-16-3-11-30-12-2-2-6 12-24Z"/>
+  <path class="paper" d="m1050 189 50 2-26 58 13 14-27 7-5-20-12-2 12-24Z"/>
+  <path class="slate" d="m1065 251 32-30 19 20-34 16-17 17-5-4Z"/>
+  <path class="ink" d="m1049 211 42-10-25 19-7 2-3 12-5-13 10-6zm5 45 14-2-11 5Z"/>
+  <path class="paper" d="m1053 218 14-5-8 7Z"/>
+  <path class="ink" d="M1032 231q-10-36 11-60l-41 23 25-37-33 8 48-34-27-7 52-15-18-19 44 9 31-31-5 25q27-25 73-31l-28 22 61-10-21 17 54-5-36 30 56-3-46 32 29 6-33 11 19 19-26-1 26 32-34-9 20 31-29-14 14 35-24-18 9 29-17-8 4 36-79-25-8-30-14 18-2-37-16 19 5-38-16 18 6-24-32 29 12-30-32 22 10-23Q1034 204 1032 231Z"/>
+  <path class="fold" d="m1089 166 45-46-28 12 54-37-10 15 50-18-27 24 49-12-41 27 62-9-52 27 21-1-51 26 14-17-39 17 39-43-47 21 17-18zm55 55 26-35-6 20 46-31-18 23 19-4-24 17 22 24-32-12 13 24Z"/>
+  <path class="paper" d="m1005 159 53-29-23 6 55-20-13-11 30 5-21 7 18-1-55 20 17 1zm25 7 41-20-29 20-13 19zm77-58 41-30-15 18zm-64 88 11-21-6 16-11 13Z"/>
+  <path class="red" d="m1238 96-55 33 36-29-54 13 42-18-5 8zm-28 60 31-17-19 16 16 1zm-30 24 27-18-6 11zm29 39-12-17 14 12 14 17z"/>
+  <path class="paper" d="M1104 207q12-22 27-15l5 10-9 26-13 5 16-30-4-4-12 5-4 16Z"/>
+  <path class="slate" d="m1119 207 6-2-9 20-4-1Z"/>
+  <path class="red" stroke="#19191d" stroke-width="6" stroke-linejoin="round" d="m1055 275 50-23 53 1 35-8 55 14 16 30-16 10 10 19-38 12-90 17-84-22-9-24 21-9Z"/>
+  <path class="rust" d="m1050 311 80-20 58-23-28 17 94-10-7 11-67 17-63 7 39 5 87-17-17 16-92 23-58-8Z"/>
+  <path class="ink" d="m1046 307 70-21 45-9-51 16zm98 1 83-22-32 11 27-2zM1050 325l62 8 101-10-77 20 48-3-62 11Z"/>
+  <path class="paper" d="m1058 281 58-22 45 2-49 5-50 21zm-17 22 37-14-29 18 9 12-11-4Z"/>
+  <path class="red" d="m1226 300 18-38 19-7 30 19-19 43-23 15Z" stroke="#19191d" stroke-width="5"/>
+  <path class="rust" d="m1231 299 43-18-20 14 20-1-10 18-12 13Z"/>
+
+  <!-- Flecks of stray ink -->
+  <g class="red">
+    <path d="m697 395 54-25-12 10zm81-10 27-21-11 17zm-314 319 32-28-17 23zm946-552 107-56-67 43zM735 802l-158 90 77-50z"/>
+    <circle cx="799" cy="354" r="4"/><circle cx="685" cy="407" r="2"/>
+    <circle cx="487" cy="651" r="5"/><circle cx="489" cy="634" r="2"/>
+    <circle cx="1339" cy="144" r="5"/><circle cx="1322" cy="150" r="2"/>
+  </g>
+  <path d="M0 0h1600v900H0z" fill="url(#fibers)" style="mix-blend-mode:multiply"/>
+</svg>

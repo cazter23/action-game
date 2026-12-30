@@ -91,10 +91,6 @@ kbd {
   padding: 3px 6px;
   border-radius: 3px;
 }
-kbd:nth-child(2),
-button {
-  margin-left: 10px;
-}
 button {
   background: var(--paper);
   color: var(--ink);
@@ -102,6 +98,9 @@ button {
   font: inherit;
   padding: 5px 8px;
   cursor: pointer;
+}
+footer button {
+  margin-left: 10px;
 }
 p {
   inset: 40% 10% auto;
@@ -129,55 +128,12 @@ p {
   kbd {
     padding: 3px;
   }
-  kbd:nth-child(2),
-  button {
+  footer button {
     margin-left: 2px;
   }
 }
 
-dialog {
-  width: min(340px, 74vw);
-  padding: 24px;
-  background: var(--paper);
-  color: var(--ink);
-  border: 4px solid var(--ink);
-  box-shadow:
-    7px 7px var(--accent),
-    11px 11px var(--ink);
-  transform: rotate(-1.5deg);
-}
-dialog::backdrop {
-  background:
-    radial-gradient(#211f1e80 1px, transparent 1px) 0 0 / 5px 5px,
-    #211f1e99;
-}
-.stripe {
-  font: 900 12px monospace;
-  letter-spacing: 0.08em;
-  border-bottom: 3px solid;
-  padding-bottom: 8px;
-}
-h1 {
-  margin: 10px 0 18px;
-  font:
-    italic 1000 clamp(44px, 15vw, 76px) / 1 Arial,
-    sans-serif;
-  letter-spacing: -0.08em;
-  text-shadow: 3px 2px var(--accent);
-}
-dialog button {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  padding: 12px 16px;
-  margin: 6px 0 0;
-  background: var(--ink);
-  color: var(--paper);
-  text-transform: uppercase;
-  font: 900 16px monospace;
-}
-button:focus-visible,
-button:hover {
+footer button:is(:focus-visible, :hover) {
   background: var(--accent);
   color: var(--ink);
 }
@@ -328,7 +284,7 @@ progress::-moz-progress-bar {
 #cue.gold {
   background: #ffcb42;
 }
-@media (max-width: 780px) {
+@media (max-width: 880px) {
   #duel {
     left: auto;
     right: 3vw;
